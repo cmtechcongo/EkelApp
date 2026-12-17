@@ -58,6 +58,8 @@ const mvt=(type,cot)=>async el=>{const C=await all(cot?'cotisations':'offrandes'
  form(el,[['date','Date','date'],[key,cot?'Libellé':'Compte','select',L],...(cot&&type=='entree'?[['matricule','Matricule membre']]:[]),['montant','Montant','number'],...(type=='sortie'?[['motif','Motif']]:[])],
  d=>db.from(cot?'mvt_cotisations':'mvt_offrandes').insert({...(cot&&type=='entree'?idOf(M,d):d),type,paroisse_id:par}));
  if(cot&&type=='entree')lookup(el,M)};
+const entete=p=>{const E=p.eglises,logo=E.logo?.startsWith('data:image/')?`<img src="${esc(E.logo)}" alt="Logo">`:'<span></span>';
+ return `<header>${logo}<div><h2>${esc(E.nom)}</h2><h3 style="margin:4px">${esc(p.nom)}</h3><p>${esc(p.sigle)}</p><p>${esc(p.adresse)}</p></div>${logo}</header>`};
 const P={
  'Accueil':async el=>{const[m,s,e,c]=await Promise.all(['membres','serviteurs','evenements','cotisations'].map(t=>all(t)));
   el.innerHTML=table(['Information','Total'],[['Membres',m.length],['Hommes',m.filter(x=>x.sexe=='M').length],['Femmes',m.filter(x=>x.sexe=='F').length],['Serviteurs',s.length],['Événements à venir',e.filter(x=>x.date>=today()).length],['Cotisations en cours',c.filter(x=>x.en_cours).length]])},
@@ -77,7 +79,7 @@ const P={
    const[a,b]=el.querySelectorAll('input'),run=()=>el.lastChild.innerHTML=table(['Compte','Entrées','Sorties'],C.map(c=>{const x=m.filter(v=>v.offrande_id==c.id&&v.date>=a.value&&v.date<=b.value);return[esc(c.nom),fm(sum(x.filter(v=>v.type=='entree'))),fm(sum(x.filter(v=>v.type=='sortie')))]}));a.onchange=b.onchange=run;run()},
   'Rapport':async el=>{const C=await all('offrandes'),m=(await all('mvt_offrandes')).filter(x=>x.type=='entree');
    const{data:p,error}=await db.from('paroisses').select('*,eglises(*)').eq('id',par).single();if(error)throw error;const E=p.eglises;
-   const logo=E.logo?.startsWith('data:image/')?`<img src="${esc(E.logo)}" alt="Logo">`:'<span></span>';
+   const tete=entete(p);
    el.innerHTML=`<form><label>Type<select><option value="m">Mensuel</option><option value="a">Annuel</option></select></label><label>Mois<input type="month" value="${today().slice(0,7)}"></label><label hidden>Année<input type="number" value="${today().slice(0,4)}"></label>${role=='super_admin'||role=='apotre'?'<label>Logo de l’église<input type="file" accept="image/*"></label>':''}<button type="button" class="p">Imprimer / PDF</button></form><div class="r"></div>`;
    const F=el.firstChild,[type]=F.getElementsByTagName('select'),mois=F.querySelector('[type=month]'),an=F.querySelector('[type=number]'),R=el.lastChild;
    const run=()=>{const annuel=type.value=='a';mois.parentNode.hidden=annuel;an.parentNode.hidden=!annuel;
@@ -85,7 +87,7 @@ const P={
     const cle=v=>annuel?v.date.slice(0,7):v.date,jour=(d,o)=>new Date(d+'T12:00').toLocaleDateString('fr-FR',o);
     const K=[...new Set(x.map(cle))].sort(),lib=k=>annuel?jour(k+'-01',{month:'long'}):jour(k,{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'}),fc=a=>fm(sum(a))+' FC';
     const titre=annuel?'DE L’ANNÉE '+esc(per):'DU MOIS DE '+(per?jour(per+'-01',{month:'long',year:'numeric'}).toUpperCase():'');
-    R.innerHTML=`<header>${logo}<div><h2>${esc(E.nom)}</h2><h3 style="margin:4px">${esc(p.nom)}</h3><p>${esc(p.sigle)}</p><p>${esc(p.adresse)}</p></div>${logo}</header><h3>RAPPORT FINANCIER ${titre}</h3><table><tr><th>N°</th><th>${annuel?'Mois':'Date'}</th>${C.map(c=>`<th>${esc(c.nom)}</th>`).join('')}</tr>${K.map((k,i)=>`<tr><td>${String(i+1).padStart(2,'0')}</td><td>${lib(k)}</td>${C.map(c=>`<td>${fc(x.filter(v=>cle(v)==k&&v.offrande_id==c.id))}</td>`).join('')}</tr>`).join('')}<tr><th colspan="2">Total par compte</th>${C.map(c=>`<th>${fc(x.filter(v=>v.offrande_id==c.id))}</th>`).join('')}</tr><tr><th colspan="2">TOTAL</th><th colspan="${C.length||1}">${fc(x)}</th></tr></table>`};
+    R.innerHTML=`${tete}<h3>RAPPORT FINANCIER ${titre}</h3><table><tr><th>N°</th><th>${annuel?'Mois':'Date'}</th>${C.map(c=>`<th>${esc(c.nom)}</th>`).join('')}</tr>${K.map((k,i)=>`<tr><td>${String(i+1).padStart(2,'0')}</td><td>${lib(k)}</td>${C.map(c=>`<td>${fc(x.filter(v=>cle(v)==k&&v.offrande_id==c.id))}</td>`).join('')}</tr>`).join('')}<tr><th colspan="2">Total par compte</th>${C.map(c=>`<th>${fc(x.filter(v=>v.offrande_id==c.id))}</th>`).join('')}</tr><tr><th colspan="2">TOTAL</th><th colspan="${C.length||1}">${fc(x)}</th></tr></table>`};
    type.onchange=mois.onchange=an.onchange=run;run();F.onsubmit=e=>e.preventDefault();F.querySelector('button').onclick=()=>print();
    const f=F.querySelector('[type=file]');if(f)f.onchange=async()=>{try{const i=await createImageBitmap(f.files[0]),c=document.createElement('canvas'),k=200/Math.max(i.width,i.height);c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);
      const{error}=await db.from('eglises').update({logo:c.toDataURL()}).eq('id',E.id);if(error)throw error;show()}catch(e){alert(e.message)}}},
@@ -95,6 +97,13 @@ const P={
    const C=await all('cotisations'),d=document.createElement('p');d.innerHTML='<b>En cours :</b> '+C.map(c=>`<label><span><input type="checkbox" value="${c.id}" ${c.en_cours?'checked':''}> ${esc(c.libelle)}</span></label>`).join('');el.append(d);
    d.onchange=async e=>{const{error}=await db.from('cotisations').update({en_cours:e.target.checked}).eq('id',e.target.value);error?alert(error.message):show()}},
   'Entrées':mvt('entree',1),'Sorties':mvt('sortie',1),
+  'Rapport':async el=>{const C=await all('cotisations'),m=(await all('mvt_cotisations')).filter(x=>x.type=='entree'),M=await all('membres');
+   const{data:p,error}=await db.from('paroisses').select('*,eglises(*)').eq('id',par).single();if(error)throw error;
+   el.innerHTML=`<form><label>Cotisation<select><option value="">Choisir…</option>${C.map(c=>`<option value="${c.id}">${esc(c.libelle)} (${c.date_creation})</option>`).join('')}</select></label><button type="button" class="p" disabled>Imprimer / PDF</button></form><div class="r"></div>`;
+   const s=el.querySelector('select'),btn=el.querySelector('button'),R=el.lastChild;btn.onclick=()=>print();
+   s.onchange=()=>{const c=C.find(c=>c.id==s.value);btn.disabled=!c;if(!c)return R.innerHTML='';const x=m.filter(v=>v.cotisation_id==c.id);
+    const L=M.map(mb=>({mb,v:x.filter(v=>v.membre_id==mb.id)})).filter(l=>l.v.length);
+    R.innerHTML=`${entete(p)}<h3>RAPPORT DE COTISATION POUR ${esc(c.libelle).toUpperCase()}</h3><table><tr><th>N°</th><th>Matricule</th><th>Noms complets</th><th>Montant</th></tr>${L.map((l,i)=>`<tr><td>${String(i+1).padStart(2,'0')}</td><td>${l.mb.matricule}</td><td>${esc(nom(l.mb))}</td><td>${fm(sum(l.v))} FC</td></tr>`).join('')}<tr><th colspan="3">TOTAL</th><th>${fm(sum(x))} FC</th></tr></table>`}},
   'Soldes':async el=>{const C=await all('cotisations'),m=await all('mvt_cotisations'),de=e=>sum(m.filter(x=>x.type=='entree'&&C.find(c=>c.id==x.cotisation_id).en_cours==e));
    el.innerHTML=table(['Encaissements','Total'],[['Toutes les cotisations',fm(de(true)+de(false))],['En cours',fm(de(true))],['Terminées',fm(de(false))]])+'<p><input placeholder="Filtrer par libellé"></p><div></div>';
    const i=el.querySelector('input'),run=()=>el.lastChild.innerHTML=table(['Libellé','Montant fixé','Encaissé','Décaissé','Solde'],C.filter(c=>c.libelle.toLowerCase().includes(i.value.toLowerCase())).map(c=>{const x=m.filter(v=>v.cotisation_id==c.id);return[esc(c.libelle),fm(c.montant),fm(sum(x.filter(v=>v.type=='entree'))),fm(sum(x.filter(v=>v.type=='sortie'))),fm(net(x))]}));i.oninput=run;run()}},
