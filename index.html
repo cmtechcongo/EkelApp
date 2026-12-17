@@ -4,7 +4,17 @@
 :root{--f:#f6f7fb;--c:#fff;--t:#1d1b33;--a:#46307a;--o:#b8892b;--l:#d9d8e6;color-scheme:light}
 @media(prefers-color-scheme:dark){:root{--f:#14121f;--c:#1f1c30;--t:#eeecf8;--a:#8a70cc;--o:#d9ac4e;--l:#3a3654;color-scheme:dark}}
 *{box-sizing:border-box}body{margin:0;background:var(--f);color:var(--t);font:15px system-ui,sans-serif}
-nav{display:flex;gap:4px;overflow-x:auto;padding:8px;background:var(--c);border-bottom:3px solid var(--o)}
+nav{position:fixed;inset:0 auto 0 0;width:260px;z-index:3;display:flex;flex-direction:column;gap:2px;overflow-y:auto;padding:16px 12px;background:linear-gradient(180deg,#2a1c52,#160f2e);transform:translateX(-100%);transition:transform .25s}
+nav.open{transform:none;box-shadow:0 0 40px #0008}
+nav strong{color:#fff;font:600 21px Georgia,serif;padding:4px 12px 14px;margin-bottom:8px;border-bottom:1px solid #ffffff26}
+nav button{display:flex;gap:12px;flex-shrink:0;text-align:left;background:none;border:0;border-left:3px solid transparent;color:#d9d3ee;padding:11px 12px}
+nav button:hover{background:#ffffff14}nav button.on{background:#ffffff1f;border-left-color:#d9ac4e;color:#fff}
+nav #out{margin-top:auto;color:#ffb4a8}
+.top{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--c);box-shadow:0 1px 8px #0002}
+.top b{flex:1}.top select{width:auto;max-width:50%}#burger{font-size:20px;line-height:1;border:0}
+.ov{position:fixed;inset:0;z-index:2;background:#0007;display:none}nav.open+.ov{display:block}
+@media(min-width:900px){nav{transform:none}.shell{margin-left:260px}#burger{display:none}nav.open+.ov{display:none}}
+form{box-shadow:0 2px 12px #0000000f}.s button{border-radius:20px}
 button{font:inherit;padding:8px 12px;border:1px solid var(--l);border-radius:6px;background:var(--c);color:var(--t);cursor:pointer;white-space:nowrap}
 button.on,.p{background:var(--a);color:#fff;border-color:var(--a)}
 main{max-width:1000px;margin:auto;padding:16px}h1{font:600 26px Georgia,serif}
@@ -13,7 +23,7 @@ label{display:grid;gap:4px}input,select,textarea{font:inherit;width:100%;padding
 .w{grid-column:1/-1}.s{display:flex;gap:6px;overflow-x:auto}.tb{overflow-x:auto;background:var(--c)}table{border-collapse:collapse;width:100%}td,th{padding:8px;border-bottom:1px solid var(--l);text-align:left;vertical-align:top}
 input[type=checkbox]{width:auto}[hidden]{display:none!important}
 .r{background:#fff;color:#000;padding:12px;overflow-x:auto}.r header{display:flex;align-items:center;gap:8px;text-align:center}.r header div{flex:1}.r img{width:70px;height:70px;object-fit:contain}.r h2,.r h3,.r p{margin:4px 0}.r h3{text-align:center;margin:14px 0}.r td,.r th{border:1px solid #000;padding:5px}
-@media print{body{background:#fff}nav,h1,.s,#par,form,.np{display:none!important}main{padding:0;max-width:none}.r{padding:0;overflow:visible;font-size:12px}}
+@media print{body{background:#fff}.shell{margin:0!important}.top,.ov,nav,h1,.s,#par,form,.np{display:none!important}main{padding:0;max-width:none}.r{padding:0;overflow:visible;font-size:12px}}
 </style></head><body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -163,9 +173,11 @@ async function show(){const{data:{session}}=await db.auth.getSession();
  const M=menus(P);if(!M[page]){page=Object.keys(M)[0]||'À propos';sub=null}
  let v=M[page]||P['À propos'];const subs=typeof v=='object'?Object.keys(v):null;if(subs){if(!v[sub])sub=subs[0];v=v[sub]}
  const btn=(a,c,k)=>a.map(x=>`<button data-${k}="${x}" class="${x==c?'on':''}">${x}</button>`).join('');
- $('#app').innerHTML=`<nav>${btn(Object.keys(M),page,'p')}<button id="out">Se déconnecter</button></nav><main>${ps?.length?`<select id="par" aria-label="Paroisse">${ps.map(x=>`<option value="${x.id}" ${x.id==par?'selected':''}>${esc(x.nom)}</option>`).join('')}</select>`:''}<h1>${page}</h1>${subs?`<div class="s">${btn(subs,sub,'s')}</div>`:''}<div id="v">Chargement…</div></main>`;
+ const ico={'Accueil':'🏠','Église':'⛪','Membres':'👥','Département':'🏢','Serviteurs':'🙏','Rendez-vous':'📅','Offrandes':'💰','Cotisations':'💳','Présence':'✅','Réunion':'🤝','Événement':'🎉','Programmes de culte':'📖','Matériels':'📦','Communiqués':'📢','Utilisateurs':'👤','À propos':'ℹ️'};
+ $('#app').innerHTML=`<nav aria-label="Menu"><strong>EkelApp</strong>${Object.keys(M).map(x=>`<button data-p="${x}" class="${x==page?'on':''}"><span aria-hidden="true">${ico[x]}</span>${x}</button>`).join('')}<button id="out">⎋ Se déconnecter</button></nav><div class="ov"></div><div class="shell"><div class="top"><button id="burger" aria-label="Ouvrir le menu">☰</button><b>${page}</b>${ps?.length?`<select id="par" aria-label="Paroisse">${ps.map(x=>`<option value="${x.id}" ${x.id==par?'selected':''}>${esc(x.nom)}</option>`).join('')}</select>`:''}</div><main><h1>${page}</h1>${subs?`<div class="s">${btn(subs,sub,'s')}</div>`:''}<div id="v">Chargement…</div></main></div>`;
  document.querySelectorAll('[data-p],[data-s]').forEach(b=>b.onclick=()=>{if(b.dataset.p){page=b.dataset.p;sub=null}else sub=b.dataset.s;show()});
  if($('#par'))$('#par').onchange=e=>{par=+e.target.value;show()};
+ $('#burger').onclick=()=>$('nav').classList.add('open');$('.ov').onclick=()=>$('nav').classList.remove('open');
  $('#out').onclick=async()=>{await db.auth.signOut();show()};
  const el=$('#v'),box=document.createElement('div');try{await v(el.appendChild(box));el.firstChild.textContent=''}catch(x){el.textContent='Erreur : '+x.message}}
 show();
