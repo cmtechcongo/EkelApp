@@ -11,7 +11,9 @@ main{max-width:1000px;margin:auto;padding:16px}h1{font:600 26px Georgia,serif}
 form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:var(--c);padding:14px;border-radius:8px;margin:12px 0}
 label{display:grid;gap:4px}input,select,textarea{font:inherit;width:100%;padding:8px;border:1px solid var(--l);border-radius:6px;background:var(--f);color:var(--t)}
 .w{grid-column:1/-1}.s{display:flex;gap:6px;overflow-x:auto}.tb{overflow-x:auto;background:var(--c)}table{border-collapse:collapse;width:100%}td,th{padding:8px;border-bottom:1px solid var(--l);text-align:left;vertical-align:top}
-input[type=checkbox]{width:auto}
+input[type=checkbox]{width:auto}[hidden]{display:none!important}
+.r{background:#fff;color:#000;padding:12px;overflow-x:auto}.r header{display:flex;align-items:center;gap:8px;text-align:center}.r header div{flex:1}.r img{width:70px;height:70px;object-fit:contain}.r h2,.r h3,.r p{margin:4px 0}.r h3{text-align:center;margin:14px 0}.r td,.r th{border:1px solid #000;padding:5px}
+@media print{body{background:#fff}nav,h1,.s,#par,form,.np{display:none!important}main{padding:0;max-width:none}.r{padding:0;overflow:visible;font-size:12px}}
 </style></head><body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -73,6 +75,20 @@ const P={
   'Caisse':async el=>{const[C,m]=[await all('offrandes'),await all('mvt_offrandes')];el.innerHTML=table(['Compte','Solde'],[...C.map(c=>[esc(c.nom),fm(net(m.filter(x=>x.offrande_id==c.id)))]),['<b>Total général</b>','<b>'+fm(net(m))+'</b>']])},
   'Inventaire':async el=>{const C=await all('offrandes'),m=await all('mvt_offrandes');el.innerHTML=`<form><label>Du<input type="date" value="${today().slice(0,8)}01"></label><label>Au<input type="date" value="${today()}"></label></form><div></div>`;
    const[a,b]=el.querySelectorAll('input'),run=()=>el.lastChild.innerHTML=table(['Compte','Entrées','Sorties'],C.map(c=>{const x=m.filter(v=>v.offrande_id==c.id&&v.date>=a.value&&v.date<=b.value);return[esc(c.nom),fm(sum(x.filter(v=>v.type=='entree'))),fm(sum(x.filter(v=>v.type=='sortie')))]}));a.onchange=b.onchange=run;run()},
+  'Rapport':async el=>{const C=await all('offrandes'),m=(await all('mvt_offrandes')).filter(x=>x.type=='entree');
+   const{data:p,error}=await db.from('paroisses').select('*,eglises(*)').eq('id',par).single();if(error)throw error;const E=p.eglises;
+   const logo=E.logo?.startsWith('data:image/')?`<img src="${esc(E.logo)}" alt="Logo">`:'<span></span>';
+   el.innerHTML=`<form><label>Type<select><option value="m">Mensuel</option><option value="a">Annuel</option></select></label><label>Mois<input type="month" value="${today().slice(0,7)}"></label><label hidden>Année<input type="number" value="${today().slice(0,4)}"></label>${role=='super_admin'||role=='apotre'?'<label>Logo de l’église<input type="file" accept="image/*"></label>':''}<button type="button" class="p">Imprimer / PDF</button></form><div class="r"></div>`;
+   const F=el.firstChild,[type]=F.getElementsByTagName('select'),mois=F.querySelector('[type=month]'),an=F.querySelector('[type=number]'),R=el.lastChild;
+   const run=()=>{const annuel=type.value=='a';mois.parentNode.hidden=annuel;an.parentNode.hidden=!annuel;
+    const per=annuel?an.value:mois.value,x=m.filter(v=>per&&v.date.startsWith(per+'-'));
+    const cle=v=>annuel?v.date.slice(0,7):v.date,jour=(d,o)=>new Date(d+'T12:00').toLocaleDateString('fr-FR',o);
+    const K=[...new Set(x.map(cle))].sort(),lib=k=>annuel?jour(k+'-01',{month:'long'}):jour(k,{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'}),fc=a=>fm(sum(a))+' FC';
+    const titre=annuel?'DE L’ANNÉE '+esc(per):'DU MOIS DE '+(per?jour(per+'-01',{month:'long',year:'numeric'}).toUpperCase():'');
+    R.innerHTML=`<header>${logo}<div><h2>${esc(E.nom)}</h2><h3 style="margin:4px">${esc(p.nom)}</h3><p>${esc(p.sigle)}</p><p>${esc(p.adresse)}</p></div>${logo}</header><h3>RAPPORT FINANCIER ${titre}</h3><table><tr><th>N°</th><th>${annuel?'Mois':'Date'}</th>${C.map(c=>`<th>${esc(c.nom)}</th>`).join('')}</tr>${K.map((k,i)=>`<tr><td>${String(i+1).padStart(2,'0')}</td><td>${lib(k)}</td>${C.map(c=>`<td>${fc(x.filter(v=>cle(v)==k&&v.offrande_id==c.id))}</td>`).join('')}</tr>`).join('')}<tr><th colspan="2">Total par compte</th>${C.map(c=>`<th>${fc(x.filter(v=>v.offrande_id==c.id))}</th>`).join('')}</tr><tr><th colspan="2">TOTAL</th><th colspan="${C.length||1}">${fc(x)}</th></tr></table>`};
+   type.onchange=mois.onchange=an.onchange=run;run();F.onsubmit=e=>e.preventDefault();F.querySelector('button').onclick=()=>print();
+   const f=F.querySelector('[type=file]');if(f)f.onchange=async()=>{try{const i=await createImageBitmap(f.files[0]),c=document.createElement('canvas'),k=200/Math.max(i.width,i.height);c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);
+     const{error}=await db.from('eglises').update({logo:c.toDataURL()}).eq('id',E.id);if(error)throw error;show()}catch(e){alert(e.message)}}},
   'Historique':async el=>{const m=await all('mvt_offrandes','*,offrandes(nom)');el.innerHTML=table(['Date','Opération','Compte','Montant','Motif'],m.reverse().map(x=>[x.date,x.type=='entree'?'Entrée':'Sortie',esc(x.offrandes.nom),fm(x.montant),esc(x.motif)]))}},
  'Cotisations':{
   'Créer':async el=>{await crud(el,'cotisations',[['date_creation','Date de création','date'],['libelle','Libellé'],['montant','Montant','number']],['Date','Libellé','Montant','Statut'],c=>[c.date_creation,c.libelle,fm(c.montant),c.en_cours?'En cours':'Terminée']);
