@@ -34,7 +34,7 @@ const today=()=>new Date().toLocaleDateString('sv'), fm=n=>Number(n).toLocaleStr
 const sum=a=>a.reduce((s,x)=>s+Number(x.montant),0), net=a=>sum(a.filter(x=>x.type=='entree'))-sum(a.filter(x=>x.type=='sortie'));
 const nom=m=>m?[m.nom,m.postnom,m.prenom].filter(Boolean).join(' '):'';
 let par,role;
-async function all(t,sel='*'){let r=[];for(let i=0;;i+=1000){let q=db.from(t).select(sel);if(t!='eglises'&&t!='paroisses')q=q.eq('paroisse_id',par);const{data,error}=await q.order('id').range(i,i+999);if(error)throw error;r=r.concat(data);if(data.length<1000)return r}}
+async function all(t,sel='*',tout){let r=[];for(let i=0;;i+=1000){let q=db.from(t).select(sel);if(t!='eglises'&&t!='paroisses')q=q.eq('paroisse_id',par);if(t.startsWith('mvt_')&&!tout)q=q.eq('annule',false);const{data,error}=await q.order('id').range(i,i+999);if(error)throw error;r=r.concat(data);if(data.length<1000)return r}}
 const serv=async()=>(await all('serviteurs','*,membres(*)')).map(s=>[s.id,nom(s.membres)+' ('+s.grade+')']);
 const table=(h,rows)=>rows.length?`<div class="tb"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`:'<p>Aucun enregistrement pour le moment.</p>';
 function field([k,l,t='text',o],v){const a=`name="${k}"`;let i;
@@ -68,6 +68,11 @@ const mvt=(type,cot)=>async el=>{const C=await all(cot?'cotisations':'offrandes'
  form(el,[['date','Date','date'],[key,cot?'Libellé':'Compte','select',L],...(cot&&type=='entree'?[['matricule','Matricule membre']]:[]),['montant','Montant','number'],...(type=='sortie'?[['motif','Motif']]:[])],
  d=>db.from(cot?'mvt_cotisations':'mvt_offrandes').insert({...(cot&&type=='entree'?idOf(M,d):d),type,paroisse_id:par}));
  if(cot&&type=='entree')lookup(el,M)};
+// Historique avec annulation tracée (aucune suppression)
+const histo=(t,parent,champ)=>async el=>{const m=await all(t,`*,${parent}(${champ})`,true);
+ el.innerHTML=table(['Date','Opération','Libellé','Montant','Motif','Saisi par','État'],m.sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id).map(x=>[x.date,x.type=='entree'?'Entrée':'Sortie',esc(x[parent][champ]),fm(x.montant),esc(x.motif),esc(x.saisi_par),x.annule?`Annulée par ${esc(x.annule_par)} : ${esc(x.annule_motif)}`:`<button data-a="${x.id}">Annuler</button>`]));
+ el.onclick=async e=>{const id=e.target.dataset.a;if(!id)return;const motif=prompt('Motif de l’annulation :')?.trim();if(!motif)return;
+  const{data,error}=await db.from(t).update({annule:true,annule_motif:motif}).eq('id',id).select('id');if(error||!data.length)return alert(error?.message||'Annulation non autorisée');show()}};
 const entete=p=>{const E=p.eglises,logo=E.logo?.startsWith('data:image/')?`<img src="${esc(E.logo)}" alt="Logo">`:'<span></span>';
  return `<header>${logo}<div><h2>${esc(E.nom)}</h2><h3 style="margin:4px">${esc(p.nom)}</h3><p>${esc(p.sigle)}</p><p>${esc(p.adresse)}</p></div>${logo}</header>`};
 let P={
@@ -101,7 +106,7 @@ let P={
    type.onchange=mois.onchange=an.onchange=run;run();F.onsubmit=e=>e.preventDefault();F.querySelector('button').onclick=()=>print();
    const f=F.querySelector('[type=file]');if(f)f.onchange=async()=>{try{const i=await createImageBitmap(f.files[0]),c=document.createElement('canvas'),k=200/Math.max(i.width,i.height);c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);
      const{error}=await db.from('eglises').update({logo:c.toDataURL()}).eq('id',E.id);if(error)throw error;show()}catch(e){alert(e.message)}}},
-  'Historique':async el=>{const m=await all('mvt_offrandes','*,offrandes(nom)');el.innerHTML=table(['Date','Opération','Compte','Montant','Motif'],m.reverse().map(x=>[x.date,x.type=='entree'?'Entrée':'Sortie',esc(x.offrandes.nom),fm(x.montant),esc(x.motif)]))}},
+  'Historique':histo('mvt_offrandes','offrandes','nom')},
  'Cotisations':{
   'Créer':async el=>{await crud(el,'cotisations',[['date_creation','Date de création','date'],['libelle','Libellé'],['montant','Montant','number']],['Date','Libellé','Montant','Statut'],c=>[c.date_creation,c.libelle,fm(c.montant),c.en_cours?'En cours':'Terminée']);
    const C=await all('cotisations'),d=document.createElement('p');d.innerHTML='<b>En cours :</b> '+C.map(c=>`<label><span><input type="checkbox" value="${c.id}" ${c.en_cours?'checked':''}> ${esc(c.libelle)}</span></label>`).join('');el.append(d);
@@ -116,7 +121,8 @@ let P={
     R.innerHTML=`${entete(p)}<h3>RAPPORT DE COTISATION POUR ${esc(c.libelle).toUpperCase()}</h3><table><tr><th>N°</th><th>Matricule</th><th>Noms complets</th><th>Montant</th></tr>${L.map((l,i)=>`<tr><td>${String(i+1).padStart(2,'0')}</td><td>${l.mb.matricule}</td><td>${esc(nom(l.mb))}</td><td>${fm(sum(l.v))} FC</td></tr>`).join('')}<tr><th colspan="3">TOTAL</th><th>${fm(sum(x))} FC</th></tr></table>`}},
   'Soldes':async el=>{const C=await all('cotisations'),m=await all('mvt_cotisations'),de=e=>sum(m.filter(x=>x.type=='entree'&&C.find(c=>c.id==x.cotisation_id).en_cours==e));
    el.innerHTML=table(['Encaissements','Total'],[['Toutes les cotisations',fm(de(true)+de(false))],['En cours',fm(de(true))],['Terminées',fm(de(false))]])+'<p><input placeholder="Filtrer par libellé"></p><div></div>';
-   const i=el.querySelector('input'),run=()=>el.lastChild.innerHTML=table(['Libellé','Montant fixé','Encaissé','Décaissé','Solde'],C.filter(c=>c.libelle.toLowerCase().includes(i.value.toLowerCase())).map(c=>{const x=m.filter(v=>v.cotisation_id==c.id);return[esc(c.libelle),fm(c.montant),fm(sum(x.filter(v=>v.type=='entree'))),fm(sum(x.filter(v=>v.type=='sortie'))),fm(net(x))]}));i.oninput=run;run()}},
+   const i=el.querySelector('input'),run=()=>el.lastChild.innerHTML=table(['Libellé','Montant fixé','Encaissé','Décaissé','Solde'],C.filter(c=>c.libelle.toLowerCase().includes(i.value.toLowerCase())).map(c=>{const x=m.filter(v=>v.cotisation_id==c.id);return[esc(c.libelle),fm(c.montant),fm(sum(x.filter(v=>v.type=='entree'))),fm(sum(x.filter(v=>v.type=='sortie'))),fm(net(x))]}));i.oninput=run;run()},
+  'Historique':histo('mvt_cotisations','cotisations','libelle')},
  'Présence':async el=>{const M=await all('membres'),A=await all('presences');el.innerHTML=`<form><label>Date du culte<input type="date" value="${today()}"></label></form><div></div>`;
   const i=el.querySelector('input'),run=()=>{const p=A.filter(x=>x.date==i.value);el.lastChild.innerHTML=`<p>${p.length} présent(s) sur ${M.length}</p>`+table(['Présent','Matricule','Nom'],M.map(m=>[`<input type="checkbox" value="${m.id}" ${p.some(x=>x.membre_id==m.id)?'checked':''}>`,m.matricule,esc(nom(m))]))};
   i.onchange=run;run();el.lastChild.onchange=async e=>{const k={date:i.value,membre_id:+e.target.value};const{error}=e.target.checked?await db.from('presences').insert({...k,paroisse_id:par}):await db.from('presences').delete().match(k);if(error)return alert(error.message);e.target.checked?A.push(k):A.splice(A.findIndex(x=>x.date==k.date&&x.membre_id==k.membre_id),1);run()}},
@@ -145,6 +151,7 @@ const X={
     const x=m.filter(v=>v.departement_id==f.d.value&&per&&v.date.startsWith(per+'-')).sort((a,b)=>a.date.localeCompare(b.date));
     const e=sum(x.filter(v=>v.type=='entree')),s=sum(x.filter(v=>v.type=='sortie'));
     return `<h3>RAPPORT FINANCIER DU DÉPARTEMENT ${esc(f.d.selectedOptions[0]?.text)} (${esc(per)})</h3>`+table(['Date','Motif','Entrée','Sortie'],x.map(v=>[v.date,esc(v.motif),v.type=='entree'?fm(v.montant):'',v.type=='sortie'?fm(v.montant):'']))+`<p>Entrées : ${fm(e)} FC · Sorties : ${fm(s)} FC · <b>Solde restant à la fin de la période : ${fm(net(m.filter(v=>v.departement_id==f.d.value&&v.date.slice(0,per.length)<=per)))} FC</b></p>`})},
+  'Historique':histo('mvt_departements','departements','nom'),
   'Liste membres':async el=>{const D=await deps(),L=await all('membres_departement','*,membres(*),departements(nom)');
    await doc(el,`<label>Département<select name="d"><option value="">Tous</option>${opts(D)}</select></label>`,f=>`<h3>LISTE DES MEMBRES : ${esc(f.d.selectedOptions[0].text)}</h3>`+table(['N°','Matricule','Nom','Sexe','Grade','Département'],L.filter(x=>!f.d.value||x.departement_id==f.d.value).map((x,i)=>[i+1,x.membres.matricule,esc(nom(x.membres)),x.membres.sexe,esc(x.grade),esc(x.departements.nom)])))}},
  'Matériels':{
