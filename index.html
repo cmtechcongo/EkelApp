@@ -67,7 +67,7 @@ input[type=checkbox]{width:auto}[hidden]{display:none!important}
 @media(max-width:820px){.lg{grid-template-columns:1fr}.lg-b{padding:24px 22px;gap:14px}.lg-b h2{font-size:24px}.lg-pts,.lg-ft{display:none}.lg-f{padding:18px 14px 30px;align-items:start}.lg-c{padding:26px 20px}}
 .kv{width:100%;border-collapse:collapse;margin:12px 0}.kv th,.kv td{padding:8px 10px;border:1px solid var(--l);text-align:left}.kv th{width:30%;background:#00000008}.cq h5{margin:18px 0 6px;font-size:15px;text-transform:uppercase;letter-spacing:1px}
 .who{display:flex;flex-direction:column;align-items:flex-end;line-height:1.25;min-width:0;max-width:55%}.who span{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.who small{font-size:11px;opacity:.7}
-.parbar{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--c);border-bottom:1px solid var(--l)}.parbar label{font-size:13px;font-weight:600;opacity:.8}.parbar select{width:auto;min-width:200px;max-width:100%}
+.parbar{flex-wrap:wrap;display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--c);border-bottom:1px solid var(--l)}.parbar label{font-size:13px;font-weight:600;opacity:.8}.parbar select{width:auto;min-width:200px;max-width:100%}
 </style></head><body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -78,7 +78,7 @@ const $=s=>document.querySelector(s), esc=v=>String(v??'').replace(/[&<>"]/g,c=>
 const today=()=>new Date().toLocaleDateString('sv'), fm=n=>Number(n).toLocaleString('fr-FR',{minimumFractionDigits:2});
 const sum=a=>a.reduce((s,x)=>s+Number(x.montant),0), net=a=>sum(a.filter(x=>x.type=='entree'))-sum(a.filter(x=>x.type=='sortie'));
 const nom=m=>m?[m.nom,m.postnom,m.prenom].filter(Boolean).join(' '):'';
-let par,role,ro=false;
+let par,role,eg,ro=false;
 const DV=[['FC','FC'],['USD','USD']],dv=(a,d)=>a.filter(x=>x.devise==d),fdv=['devise','Devise','select',DV];
 async function all(t,sel='*',tout){let r=[];for(let i=0;;i+=1000){let q=db.from(t).select(sel);if(t!='eglises'&&t!='paroisses')q=q.eq('paroisse_id',par);if(t.startsWith('mvt_')&&!tout)q=q.eq('annule',false);if((t=='membres'||t=='serviteurs')&&!tout)q=q.is('transfere_le',null);const{data,error}=await q.order('id').range(i,i+999);if(error)throw error;r=r.concat(data);if(data.length<1000)return r}}
 const serv=async t=>(await all('serviteurs','*,membres(*)',t)).map(s=>[s.id,nom(s.membres)+' ('+s.grade+')']);
@@ -399,14 +399,18 @@ async function show(){if(recup)return ecran('nouveau');const{data:{session}}=awa
  if(!session)return ecran('connexion');
  const{data:r,error:er}=await db.rpc('mon_role');if(er)return alert(er.message);role=r;ro=role=='caissier';if(!role)return ecran('lier');
  let who=session.user.email;{const{data:nm}=await db.rpc('mon_nom');if(nm)who=nm}
- const{data:ps}=await db.from('paroisses').select('id,nom').order('nom');if(!ps?.some(x=>x.id==par))par=ps?.[0]?.id;
+ const{data:ps}=await db.from('paroisses').select('id,nom,eglise_id').order('nom');
+ let EGL=[];if(role=='super_admin'||role=='apotre'){const{data:eq}=await db.from('eglises').select('id,nom').order('nom');EGL=eq||[]}
+ if(EGL.length&&!EGL.some(x=>x.id==eg))eg=(EGL.find(x=>ps?.some(p=>p.eglise_id==x.id&&p.id==par))||EGL[0]).id;
+ const PL=EGL.length?(ps||[]).filter(p=>p.eglise_id==eg):(ps||[]);if(!PL.some(x=>x.id==par))par=PL[0]?.id;
  const M=menus(P);if(!M[page]){page=Object.keys(M)[0]||'À propos';sub=null}
  let v=M[page]||P['À propos'];const subs=typeof v=='object'?Object.keys(v):null;if(subs){if(!v[sub])sub=subs[0];v=v[sub]}
  const btn=(a,c,k)=>a.map(x=>`<button data-${k}="${x}" class="${x==c?'on':''}">${x}</button>`).join('');
  const ico={'Accueil':'🏠','Église':'⛪','Membres':'👥','Département':'🏢','Serviteurs':'🙏','Rendez-vous':'📅','Offrandes':'💰','Cotisations':'💳','Présence':'✅','Réunion':'🤝','Événement':'🎉','Programmes de culte':'📖','Matériels':'📦','Communiqués':'📢','Utilisateurs':'👤','Audit':'🔎','Mon espace':'🏠','Événements':'🎉','À propos':'ℹ️'};
- $('#app').innerHTML=`<nav aria-label="Menu"><strong>EkelApp</strong>${Object.keys(M).map(x=>`<button data-p="${x}" class="${x==page?'on':''}"><span aria-hidden="true">${ico[x]}</span>${x}</button>`).join('')}<button id="out">⎋ Se déconnecter</button></nav><div class="ov"></div><div class="shell"><div class="top"><button id="burger" aria-label="Ouvrir le menu">☰</button><b>${page}</b><div class="who"><span>${esc(who)}</span><small>${RLT[role]||role}</small></div></div>${ps?.length>1?`<div class="parbar"><label for="par">Paroisse</label><select id="par" aria-label="Paroisse">${ps.map(x=>`<option value="${x.id}" ${x.id==par?'selected':''}>${esc(x.nom)}</option>`).join('')}</select></div>`:''}<main><h1>${page}</h1>${subs?`<div class="s">${btn(subs,sub,'s')}</div>`:''}<div id="v">Chargement…</div></main></div>`;
+ $('#app').innerHTML=`<nav aria-label="Menu"><strong>EkelApp</strong>${Object.keys(M).map(x=>`<button data-p="${x}" class="${x==page?'on':''}"><span aria-hidden="true">${ico[x]}</span>${x}</button>`).join('')}<button id="out">⎋ Se déconnecter</button></nav><div class="ov"></div><div class="shell"><div class="top"><button id="burger" aria-label="Ouvrir le menu">☰</button><b>${page}</b><div class="who"><span>${esc(who)}</span><small>${RLT[role]||role}</small></div></div>${EGL.length>1||PL.length>1||(EGL.length&&!PL.length)?`<div class="parbar">${EGL.length>1?`<label for="eg">Église</label><select id="eg" aria-label="Église">${EGL.map(x=>`<option value="${x.id}" ${x.id==eg?'selected':''}>${esc(x.nom)}</option>`).join('')}</select>`:''}${PL.length>1?`<label for="par">Paroisse</label><select id="par" aria-label="Paroisse">${PL.map(x=>`<option value="${x.id}" ${x.id==par?'selected':''}>${esc(x.nom)}</option>`).join('')}</select>`:''}${EGL.length&&!PL.length?'<small>Aucune paroisse dans cette église : créez-la dans Église > Paroisses.</small>':''}</div>`:''}<main><h1>${page}</h1>${subs?`<div class="s">${btn(subs,sub,'s')}</div>`:''}<div id="v">Chargement…</div></main></div>`;
  document.querySelectorAll('[data-p],[data-s]').forEach(b=>b.onclick=()=>{if(b.dataset.p){page=b.dataset.p;sub=null}else sub=b.dataset.s;show()});
  if($('#par'))$('#par').onchange=e=>{par=+e.target.value;show()};
+ if($('#eg'))$('#eg').onchange=e=>{eg=+e.target.value;par=null;show()};
  $('#burger').onclick=()=>$('nav').classList.add('open');$('.ov').onclick=()=>$('nav').classList.remove('open');
  $('#out').onclick=async()=>{await db.auth.signOut();show()};
  const el=$('#v'),box=document.createElement('div');try{await v(el.appendChild(box));el.firstChild.textContent=''}catch(x){el.textContent='Erreur : '+x.message}}
