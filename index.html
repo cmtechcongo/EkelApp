@@ -65,6 +65,7 @@ input[type=checkbox]{width:auto}[hidden]{display:none!important}
 .lg-m.err{background:#fdecec;color:#9b1c1c;border:1px solid #f5c2c2}.lg-m.ok{background:#e8f6ee;color:#17603a;border:1px solid #b9e3c9}
 @media(prefers-color-scheme:dark){.lg-m.err{background:#3a1d22;color:#ffb4b4;border-color:#6b2d35}.lg-m.ok{background:#17301f;color:#9be0b4;border-color:#285a3a}}
 @media(max-width:820px){.lg{grid-template-columns:1fr}.lg-b{padding:24px 22px;gap:14px}.lg-b h2{font-size:24px}.lg-pts,.lg-ft{display:none}.lg-f{padding:18px 14px 30px;align-items:start}.lg-c{padding:26px 20px}}
+.kv{width:100%;border-collapse:collapse;margin:12px 0}.kv th,.kv td{padding:8px 10px;border:1px solid var(--l);text-align:left}.kv th{width:30%;background:#00000008}.cq h5{margin:18px 0 6px;font-size:15px;text-transform:uppercase;letter-spacing:1px}
 </style></head><body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -75,7 +76,7 @@ const $=s=>document.querySelector(s), esc=v=>String(v??'').replace(/[&<>"]/g,c=>
 const today=()=>new Date().toLocaleDateString('sv'), fm=n=>Number(n).toLocaleString('fr-FR',{minimumFractionDigits:2});
 const sum=a=>a.reduce((s,x)=>s+Number(x.montant),0), net=a=>sum(a.filter(x=>x.type=='entree'))-sum(a.filter(x=>x.type=='sortie'));
 const nom=m=>m?[m.nom,m.postnom,m.prenom].filter(Boolean).join(' '):'';
-let par,role;
+let par,role,ro=false;
 const DV=[['FC','FC'],['USD','USD']],dv=(a,d)=>a.filter(x=>x.devise==d),fdv=['devise','Devise','select',DV];
 async function all(t,sel='*',tout){let r=[];for(let i=0;;i+=1000){let q=db.from(t).select(sel);if(t!='eglises'&&t!='paroisses')q=q.eq('paroisse_id',par);if(t.startsWith('mvt_')&&!tout)q=q.eq('annule',false);if((t=='membres'||t=='serviteurs')&&!tout)q=q.is('transfere_le',null);const{data,error}=await q.order('id').range(i,i+999);if(error)throw error;r=r.concat(data);if(data.length<1000)return r}}
 const serv=async t=>(await all('serviteurs','*,membres(*)',t)).map(s=>[s.id,nom(s.membres)+' ('+s.grade+')']);
@@ -93,8 +94,8 @@ function form(el,fields,save,v={}){el.innerHTML=`<form>${fields.map(f=>field(f,v
 async function crud(el,t,fields,head,row,o={}){el.innerHTML='<div></div><div></div>';const[F,L]=el.children;
  let data=await all(t,o.sel);if(o.filter)data=data.filter(o.filter);if(o.sort)data.sort(o.sort);
  const edit=(v={})=>form(F,fields,d=>v.id?db.from(t).update(d).eq('id',v.id):db.from(t).insert(t=='eglises'||t=='paroisses'?d:{...d,paroisse_id:par}),v);
- if(fields)edit();
- L.innerHTML=table([...head,''],data.map(x=>[...row(x).map(esc),`${fields?`<button data-e="${x.id}">Modifier</button> `:''}<button data-d="${x.id}">Supprimer</button>`]));
+ if(fields&&!ro)edit();
+ L.innerHTML=table([...head,''],data.map(x=>[...row(x).map(esc),ro?'':`${fields?`<button data-e="${x.id}">Modifier</button> `:''}<button data-d="${x.id}">Supprimer</button>`]));
  L.onclick=async e=>{const{e:i,d}=e.target.dataset;if(i){edit(data.find(x=>x.id==i));scrollTo(0,0)}
   if(d&&confirm('Supprimer cet enregistrement ?')){const{error}=await db.from(t).delete().eq('id',d);error?alert(error.message):show()}}}
 // Champ matricule qui affiche le membre
@@ -114,7 +115,7 @@ const mvt=(type,cot)=>async el=>{const C=await all(cot?'cotisations':'offrandes'
  if(cot&&type=='entree')lookup(el,M)};
 // Historique avec annulation tracée (aucune suppression)
 const histo=(t,parent,champ)=>async el=>{const m=await all(t,`*,${parent}(${champ})`,true);
- el.innerHTML=table(['Date','Opération','Libellé','Montant','Motif','Saisi par','État'],m.sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id).map(x=>[x.date,x.type=='entree'?'Entrée':'Sortie',esc(x[parent][champ]),fm(x.montant)+' '+(x.devise||'(à classer)'),esc(x.motif),esc(x.saisi_par),x.annule?`Annulée par ${esc(x.annule_par)} : ${esc(x.annule_motif)}`:`<button data-a="${x.id}">Annuler</button>`]));
+ el.innerHTML=table(['Date','Opération','Libellé','Montant','Motif','Saisi par','État'],m.sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id).map(x=>[x.date,x.type=='entree'?'Entrée':'Sortie',esc(x[parent][champ]),fm(x.montant)+' '+(x.devise||'(à classer)'),esc(x.motif),esc(x.saisi_par),x.annule?`Annulée par ${esc(x.annule_par)} : ${esc(x.annule_motif)}`:ro?'':`<button data-a="${x.id}">Annuler</button>`]));
  el.onclick=async e=>{const id=e.target.dataset.a;if(!id)return;const motif=prompt('Motif de l’annulation :')?.trim();if(!motif)return;
   const{data,error}=await db.from(t).update({annule:true,annule_motif:motif}).eq(m.find(x=>x.id==id).change_id?'change_id':'id',m.find(x=>x.id==id).change_id||id).select('id');if(error||!data.length)return alert(error?.message||'Annulation non autorisée');show()}};
 const classer=(t,parent,champ)=>async el=>{const m=(await all(t,`*,${parent}(${champ})`)).filter(x=>!x.devise);
@@ -124,6 +125,7 @@ const classer=(t,parent,champ)=>async el=>{const m=(await all(t,`*,${parent}(${c
 const change=(t,parent)=>async el=>{const C=(await all(parent)).map(c=>[c.id,c.nom]);
  form(el,[['date','Date','date'],['compte','Compte','select',C],['de','Devise à changer','select',DV],['montant','Montant','number'],['taux','Taux (FC pour 1 USD)','number']],d=>db.rpc('changer',{t,compte:+d.compte,p:par,d:d.date,de:d.de,m:+d.montant,tx:+d.taux}));
  const x=el.querySelector('[name=taux]');x.step='0.0001';x.value='';x.required=true};
+const RL={pasteur:'Pasteur titulaire',evangeliste:'Évangéliste titulaire',ancien:'Ancien titulaire',caissier:'Caissier'};
 const ETATS=['En service','En suspension','En mission','Abandon'];
 const ageDe=d=>{if(!d)return null;const n=new Date(d),t=new Date();if(isNaN(n)||n>t)return null;let a=t.getFullYear()-n.getFullYear();if(t.getMonth()<n.getMonth()||(t.getMonth()==n.getMonth()&&t.getDate()<n.getDate()))a--;return a};
 const ageTxt=d=>{const a=ageDe(d);if(a===null)return'';if(a>0)return a+(a>1?' ans':' an');const n=new Date(d),t=new Date();return Math.max(0,(t.getFullYear()-n.getFullYear())*12+t.getMonth()-n.getMonth()-(t.getDate()<n.getDate()?1:0))+' mois'};
@@ -256,7 +258,10 @@ let P={
  'Présence':async el=>{const M=await all('membres'),A=await all('presences');el.innerHTML=`<form><label>Date du culte<input type="date" value="${today()}"></label></form><div></div>`;
   const i=el.querySelector('input'),run=()=>{const p=A.filter(x=>x.date==i.value);el.lastChild.innerHTML=`<p>${p.length} présent(s) sur ${M.length}</p>`+table(['Présent','Matricule','Nom'],M.map(m=>[`<input type="checkbox" value="${m.id}" ${p.some(x=>x.membre_id==m.id)?'checked':''}>`,m.matricule,esc(nom(m))]))};
   i.onchange=run;run();el.lastChild.onchange=async e=>{const k={date:i.value,membre_id:+e.target.value};const{error}=e.target.checked?await db.from('presences').insert({...k,paroisse_id:par}):await db.from('presences').delete().match(k);if(error)return alert(error.message);e.target.checked?A.push(k):A.splice(A.findIndex(x=>x.date==k.date&&x.membre_id==k.membre_id),1);run()}},
- 'Réunion':el=>crud(el,'reunions',[['date','Date','date'],['heure_debut','Heure de début','time'],['heure_fin','Heure de fin','time'],['motif','Motif'],['dirigeant','Dirigeant'],['ordre_du_jour','Ordre du jour','area'],['decision','Décision','area']],['Date','Heures','Motif','Dirigeant','Ordre du jour','Décision'],r=>[r.date,r.heure_debut.slice(0,5)+' - '+(r.heure_fin||'').slice(0,5),r.motif,r.dirigeant,r.ordre_du_jour,r.decision]),
+ 'Réunion':{
+  'Nouvelle réunion':el=>crud(el,'reunions',[['date','Date','date'],['heure_debut','Heure de début','time'],['heure_fin','Heure de fin','time'],['motif','Motif'],['dirigeant','Dirigeant'],['ordre_du_jour','Ordre du jour','area'],['decision','Décision','area']],['Date','Heures','Motif','Dirigeant','Ordre du jour','Décision'],r=>[r.date,r.heure_debut.slice(0,5)+' - '+(r.heure_fin||'').slice(0,5),r.motif,r.dirigeant,r.ordre_du_jour,r.decision]),
+  'Passées':reunions(true),
+  'Futures':reunions(false)},
  'Événement':{'Nouveau':el=>crud(el,'evenements',evts,['Date','Heure','Motif'],x=>[x.date,x.heure.slice(0,5),x.motif]),'Passés':liste(true),'Futurs':liste(false),'Culte':culte},
  'Programmes de culte':culte,
  'À propos':el=>el.innerHTML='<p>Gestion Église : membres, finances et activités de l’église.</p>'};
@@ -297,18 +302,22 @@ const X={
     el.lastChild.innerHTML=L.length?`<p>${L.length} communiqué(s)</p>`+L.map(x=>`<article class="r cq">${entete(p)}<h3 class="ti">COMMUNIQUÉ</h3><h4>${esc(x.titre)}</h4><p class="dt">${flong(x.date)}</p><div class="msg">${corps(x.message)}</div><p class="sg">Fait le ${flong(x.date)}</p><a class="wa np" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('*'+x.titre+'*\n'+flong(x.date)+'\n\n'+x.message+'\n\n— '+p.eglises.nom+', '+p.nom)}">Partager sur WhatsApp</a></article>`).join(''):'<p>Aucun communiqué pour cette période.</p>'};
    el.firstChild.onchange=run;el.firstChild.onsubmit=e=>e.preventDefault();el.querySelector('button').onclick=()=>print();run()}},
  'Utilisateurs':{'Créer':async el=>{const M=await all('membres');el.innerHTML='<div></div><div></div>';const[F,L]=el.children;
-   form(F,[['matricule','Matricule'],['email','Gmail de connexion','email'],['role','Rôle','select',[['pasteur','Pasteur titulaire'],['caissier','Caissier']]],['mdp','Mot de passe (8 caractères minimum)','password'],['mdp2','Confirmer le mot de passe','password']],creerCompte(M));lookup(F,M);
-   await crud(L,'utilisateurs',null,['Matricule','Nom','Gmail','Rôle'],x=>[x.membres.matricule,nom(x.membres),x.email,x.role],{sel:'*,membres(*)'})},
-  'Liste':async el=>{const U=await all('utilisateurs','*,membres(*)'),R={pasteur:'Pasteur titulaire',caissier:'Caissier'};
+   form(F,[['matricule','Matricule'],['email','Gmail de connexion','email'],['role','Rôle','select',Object.entries(RL)],['mdp','Mot de passe (8 caractères minimum)','password'],['mdp2','Confirmer le mot de passe','password']],creerCompte(M));lookup(F,M);
+   await crud(L,'utilisateurs',null,['Matricule','Nom','Gmail','Rôle'],x=>[x.membres.matricule,nom(x.membres),x.email,RL[x.role]||x.role],{sel:'*,membres(*)'})},
+  'Liste':async el=>{const U=await all('utilisateurs','*,membres(*)'),R=RL;
    el.innerHTML=`<form><label>Rôle<select><option value="">Tous les rôles</option>${Object.entries(R).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label></form><div></div>`;
    const f=el.querySelector('select'),run=()=>{const L=U.filter(x=>!f.value||x.role==f.value);el.lastChild.innerHTML=`<p>${L.length} utilisateur(s)</p>`+table(['N°','Matricule','Nom','Gmail','Rôle',''],L.map((x,i)=>[i+1,x.membres.matricule,esc(nom(x.membres)),esc(x.email),R[x.role],`<button data-r="${esc(x.email)}">Lien de réinitialisation</button>`]))};f.onchange=run;run();el.onclick=async e=>{const m=e.target.dataset.r;if(!m||!confirm('Envoyer un lien de réinitialisation à '+m+' ?'))return;const{error}=await db.auth.resetPasswordForEmail(m,{redirectTo:location.origin+location.pathname});alert(error?gErr(error.message):'Lien envoyé à '+m)}}},
  'Audit':auditPage};
 P=Object.fromEntries(['Accueil','Église','Membres','Département','Serviteurs','Rendez-vous','Offrandes','Cotisations','Présence','Réunion','Événement','Programmes de culte','Matériels','Communiqués','Utilisateurs','Audit','À propos'].map(k=>[k,P[k]||X[k]]));
 let page='Accueil',sub;
 const pick=(o,k)=>Object.fromEntries(k.map(x=>[x,o[x]]));
+const LECT={'Membres':['Nouveau membre→Liste','Statuts','Rapport PDF'],'Département':['Soldes','Rapport','Historique','Liste membres'],'Serviteurs':['Rapport PDF'],'Rendez-vous':0,'Offrandes':['Entrées','Sorties','Caisse','Inventaire','Rapport','Historique'],'Cotisations':['Entrées','Sorties','Rapport','Soldes','Historique'],'Réunion':['Passées','Futures'],'Événement':['Passés','Futurs','Culte'],'Programmes de culte':0,'Matériels':['Nouveau→Liste','Rapport'],'Communiqués':['Afficher']};
+// Caissier : lecture seule partout, sauf l'ajout d'entrées et de sorties (offrandes et cotisations)
+const lecture=P=>({'Accueil':P['Accueil'],...Object.fromEntries(Object.entries(LECT).map(([k,l])=>[k,l?Object.fromEntries(l.map(x=>{const[a,b]=x.split('→');return[b||a,P[k][a]]}).filter(([,f])=>f)):P[k]])),'À propos':P['À propos']});
 function menus(P){const E=P['Église'];
  if(!role)return{};
- if(role=='caissier')return{'Offrandes':pick(P['Offrandes'],['Entrées','Sorties']),'Cotisations':pick(P['Cotisations'],['Entrées','Sorties']),'À propos':P['À propos']};
+ if(role=='caissier')return lecture(P);
+ if(role=='evangeliste'||role=='ancien')return{...(role=='evangeliste'?{'Membres':pick(P['Membres'],['Nouveau membre','Statuts','Rapport PDF']),'Présence':P['Présence']}:{}),'Programmes de culte':P['Programmes de culte'],'Événement':P['Événement'],'Matériels':P['Matériels'],'Communiqués':P['Communiqués'],'À propos':P['À propos']};
  if(role=='membre')return{'Mon espace':monEspace,'Communiqués':pick(P['Communiqués'],['Afficher']),'Événements':evMembre,'Programmes de culte':culteMembre,'À propos':P['À propos']};
  const eg=pick(E,role=='super_admin'?['Églises','Paroisses']:role=='apotre'?['Paroisses']:[]);
  const ma=role=='pasteur'?{}:{'Église':eg};
@@ -361,9 +370,17 @@ const evMembre=async el=>{const E=await all('evenements');el.innerHTML='<form><l
   el.lastChild.innerHTML=table(['Date','Heure','Motif'],L.map(x=>[fdate(x.date),x.heure.slice(0,5),esc(x.motif)]))};f.onchange=run;run()};
 const culteMembre=async el=>{const{data,error}=await db.rpc('programmes_culte');if(error)throw error;
  el.innerHTML=table(['Date','Thème','Lecture biblique','Modérateur','Prédicateur'],(data||[]).map(x=>[fdate(x.date),esc(x.theme),esc(x.lecture),esc(x.moderateur),esc(x.predicateur)]))};
+const hh=r=>r.heure_debut.slice(0,5)+(r.heure_fin?' - '+r.heure_fin.slice(0,5):'');
+const reunions=passee=>async el=>{const R=await all('reunions'),n=()=>today()+new Date().toTimeString().slice(0,5);
+ const draw=()=>{const L=R.filter(r=>(r.date+r.heure_debut.slice(0,5)<n())==passee).sort((a,b)=>(a.date+a.heure_debut).localeCompare(b.date+b.heure_debut)*(passee?-1:1));
+  el.innerHTML=`<p>${L.length} réunion(s) ${passee?'passée(s)':'à venir'}</p>`+(passee?table(['Date','Heures','Motif','Dirigeant',''],L.map(r=>[fdate(r.date),hh(r),esc(r.motif),esc(r.dirigeant),`<button data-v="${r.id}">Afficher</button>`])):table(['Date','Heures','Motif','Dirigeant','Ordre du jour'],L.map(r=>[fdate(r.date),hh(r),esc(r.motif),esc(r.dirigeant),esc(r.ordre_du_jour)])))};
+ draw();
+ el.onclick=async e=>{const t=e.target.dataset;if(t.b)return draw();if(t.i)return print();if(!t.v)return;
+  const r=R.find(x=>x.id==t.v),{data:p,error}=await db.from('paroisses').select('*,eglises(*)').eq('id',par).single();if(error)return alert(error.message);
+  el.innerHTML=`<p class="np"><button data-b="1">← Retour à la liste</button> <button class="p" data-i="1">Imprimer / PDF</button></p><article class="r cq">${entete(p)}<h3 class="ti">RAPPORT DE RÉUNION</h3><h4>${esc(r.motif)}</h4><table class="kv"><tr><th>Date</th><td>${flong(r.date)}</td></tr><tr><th>Heure</th><td>${hh(r)}</td></tr><tr><th>Dirigeant</th><td>${esc(r.dirigeant||'—')}</td></tr></table><h5>Ordre du jour</h5><div class="msg">${r.ordre_du_jour?corps(r.ordre_du_jour):'<p>—</p>'}</div><h5>Décision(s)</h5><div class="msg">${r.decision?corps(r.decision):'<p>—</p>'}</div></article>`}};
 async function show(){if(recup)return ecran('nouveau');const{data:{session}}=await db.auth.getSession();
  if(!session)return ecran('connexion');
- const{data:r,error:er}=await db.rpc('mon_role');if(er)return alert(er.message);role=r;if(!role)return ecran('lier');
+ const{data:r,error:er}=await db.rpc('mon_role');if(er)return alert(er.message);role=r;ro=role=='caissier';if(!role)return ecran('lier');
  const{data:ps}=await db.from('paroisses').select('id,nom').order('nom');if(!ps?.some(x=>x.id==par))par=ps?.[0]?.id;
  const M=menus(P);if(!M[page]){page=Object.keys(M)[0]||'À propos';sub=null}
  let v=M[page]||P['À propos'];const subs=typeof v=='object'?Object.keys(v):null;if(subs){if(!v[sub])sub=subs[0];v=v[sub]}
