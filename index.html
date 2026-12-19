@@ -167,6 +167,14 @@ const auditPage=async el=>{
   R.innerHTML=`<p>${count} mouvement(s) trouvé(s)</p>`+table(['Date','Module','Compte','Opération','Montant','Motif','Saisi par','État'],rows.map(x=>[fdate(x.date),x.module,esc(x.compte),x.type=='entree'?'Entrée':'Sortie',fm(x.montant)+' '+(x.devise||'(à classer)'),esc(x.motif),esc(x.saisi_par||'—'),x.annule?`Annulé par ${esc(x.annule_par)} le ${fdate(x.annule_le)} : ${esc(x.annule_motif)}`:'Actif']));
   B.hidden=rows.length>=count};
  F.onchange=()=>load(true);F.onsubmit=e=>e.preventDefault();B.onclick=()=>load();load(true)};
+const hh=r=>r.heure_debut.slice(0,5)+(r.heure_fin?' - '+r.heure_fin.slice(0,5):'');
+const reunions=passee=>async el=>{const R=await all('reunions'),n=()=>today()+new Date().toTimeString().slice(0,5);
+ const draw=()=>{const L=R.filter(r=>(r.date+r.heure_debut.slice(0,5)<n())==passee).sort((a,b)=>(a.date+a.heure_debut).localeCompare(b.date+b.heure_debut)*(passee?-1:1));
+  el.innerHTML=`<p>${L.length} réunion(s) ${passee?'passée(s)':'à venir'}</p>`+(passee?table(['Date','Heures','Motif','Dirigeant',''],L.map(r=>[fdate(r.date),hh(r),esc(r.motif),esc(r.dirigeant),`<button data-v="${r.id}">Afficher</button>`])):table(['Date','Heures','Motif','Dirigeant','Ordre du jour'],L.map(r=>[fdate(r.date),hh(r),esc(r.motif),esc(r.dirigeant),esc(r.ordre_du_jour)])))};
+ draw();
+ el.onclick=async e=>{const t=e.target.dataset;if(t.b)return draw();if(t.i)return print();if(!t.v)return;
+  const r=R.find(x=>x.id==t.v),{data:p,error}=await db.from('paroisses').select('*,eglises(*)').eq('id',par).single();if(error)return alert(error.message);
+  el.innerHTML=`<p class="np"><button data-b="1">← Retour à la liste</button> <button class="p" data-i="1">Imprimer / PDF</button></p><article class="r cq">${entete(p)}<h3 class="ti">RAPPORT DE RÉUNION</h3><h4>${esc(r.motif)}</h4><table class="kv"><tr><th>Date</th><td>${flong(r.date)}</td></tr><tr><th>Heure</th><td>${hh(r)}</td></tr><tr><th>Dirigeant</th><td>${esc(r.dirigeant||'—')}</td></tr></table><h5>Ordre du jour</h5><div class="msg">${r.ordre_du_jour?corps(r.ordre_du_jour):'<p>—</p>'}</div><h5>Décision(s)</h5><div class="msg">${r.decision?corps(r.decision):'<p>—</p>'}</div></article>`}};
 const entete=p=>{const E=p.eglises,logo=E.logo?.startsWith('data:image/')?`<img src="${esc(E.logo)}" alt="Logo">`:'<span></span>';
  return `<header>${logo}<div><h2>${esc(E.nom)}</h2><h3 style="margin:4px">${esc(p.nom)}</h3><p>${esc(p.sigle)}</p><p>${esc(p.adresse)}</p></div>${logo}</header>`};
 let P={
@@ -370,14 +378,6 @@ const evMembre=async el=>{const E=await all('evenements');el.innerHTML='<form><l
   el.lastChild.innerHTML=table(['Date','Heure','Motif'],L.map(x=>[fdate(x.date),x.heure.slice(0,5),esc(x.motif)]))};f.onchange=run;run()};
 const culteMembre=async el=>{const{data,error}=await db.rpc('programmes_culte');if(error)throw error;
  el.innerHTML=table(['Date','Thème','Lecture biblique','Modérateur','Prédicateur'],(data||[]).map(x=>[fdate(x.date),esc(x.theme),esc(x.lecture),esc(x.moderateur),esc(x.predicateur)]))};
-const hh=r=>r.heure_debut.slice(0,5)+(r.heure_fin?' - '+r.heure_fin.slice(0,5):'');
-const reunions=passee=>async el=>{const R=await all('reunions'),n=()=>today()+new Date().toTimeString().slice(0,5);
- const draw=()=>{const L=R.filter(r=>(r.date+r.heure_debut.slice(0,5)<n())==passee).sort((a,b)=>(a.date+a.heure_debut).localeCompare(b.date+b.heure_debut)*(passee?-1:1));
-  el.innerHTML=`<p>${L.length} réunion(s) ${passee?'passée(s)':'à venir'}</p>`+(passee?table(['Date','Heures','Motif','Dirigeant',''],L.map(r=>[fdate(r.date),hh(r),esc(r.motif),esc(r.dirigeant),`<button data-v="${r.id}">Afficher</button>`])):table(['Date','Heures','Motif','Dirigeant','Ordre du jour'],L.map(r=>[fdate(r.date),hh(r),esc(r.motif),esc(r.dirigeant),esc(r.ordre_du_jour)])))};
- draw();
- el.onclick=async e=>{const t=e.target.dataset;if(t.b)return draw();if(t.i)return print();if(!t.v)return;
-  const r=R.find(x=>x.id==t.v),{data:p,error}=await db.from('paroisses').select('*,eglises(*)').eq('id',par).single();if(error)return alert(error.message);
-  el.innerHTML=`<p class="np"><button data-b="1">← Retour à la liste</button> <button class="p" data-i="1">Imprimer / PDF</button></p><article class="r cq">${entete(p)}<h3 class="ti">RAPPORT DE RÉUNION</h3><h4>${esc(r.motif)}</h4><table class="kv"><tr><th>Date</th><td>${flong(r.date)}</td></tr><tr><th>Heure</th><td>${hh(r)}</td></tr><tr><th>Dirigeant</th><td>${esc(r.dirigeant||'—')}</td></tr></table><h5>Ordre du jour</h5><div class="msg">${r.ordre_du_jour?corps(r.ordre_du_jour):'<p>—</p>'}</div><h5>Décision(s)</h5><div class="msg">${r.decision?corps(r.decision):'<p>—</p>'}</div></article>`}};
 async function show(){if(recup)return ecran('nouveau');const{data:{session}}=await db.auth.getSession();
  if(!session)return ecran('connexion');
  const{data:r,error:er}=await db.rpc('mon_role');if(er)return alert(er.message);role=r;ro=role=='caissier';if(!role)return ecran('lier');
