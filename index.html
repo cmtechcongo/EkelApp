@@ -41,11 +41,36 @@ input[type=checkbox]{width:auto}[hidden]{display:none!important}
 .cq h4{text-align:center;font-size:18px;margin:4px 0 16px;text-decoration:underline}.cq .dt{text-align:right;font-style:italic}
 .cq .msg p{text-align:justify;line-height:1.75;text-indent:2em;margin:0 0 10px;font-size:15px}.cq .sg{text-align:right;margin-top:26px}
 @media print{.cq{page-break-after:always;border:0;box-shadow:none;padding:0}.cq:last-child{page-break-after:auto}}
+.lg{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
+.lg-b{position:relative;overflow:hidden;color:#fff;padding:48px;display:flex;flex-direction:column;justify-content:space-between;gap:32px;background:radial-gradient(circle at 18% 12%,#7a5bc2 0,transparent 46%),linear-gradient(145deg,#1d1340,#3a2870)}
+.lg-b::after{content:"";position:absolute;right:-110px;bottom:-110px;width:340px;height:340px;border-radius:50%;background:#ffffff12}
+.lg-b>*{position:relative;z-index:1}
+.lg-logo{display:flex;align-items:center;gap:12px;font:700 22px Georgia,serif}.lg-logo span{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:#ffffff24;font-size:24px}
+.lg-b h2{font:600 34px/1.2 Georgia,serif;margin:0 0 14px}.lg-b p{margin:0;opacity:.85;max-width:430px;line-height:1.6}
+.lg-pts{list-style:none;padding:0;margin:26px 0 0;display:grid;gap:12px}.lg-pts li{display:flex;gap:10px;align-items:center}.lg-pts i{font-style:normal;display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:#ffffff1f}
+.lg-ft{font-size:13px;opacity:.7}
+.lg-f{display:grid;place-items:center;padding:28px}
+.lg-c{width:100%;max-width:430px;background:var(--c);border:1px solid var(--l);border-radius:18px;padding:34px 32px;box-shadow:0 20px 50px #2a1c5224}
+.lg-c h1{font:600 26px Georgia,serif;margin:0 0 6px}.lg-s{opacity:.7;margin:0 0 20px;line-height:1.5}
+.lg-c form{display:block;background:none;padding:0;border:0;gap:0}
+.lg-c label{display:block;margin-bottom:14px;font-weight:600;font-size:13px}
+.lg-c input{display:block;width:100%;margin-top:6px;padding:12px 14px;border:1px solid var(--l);border-radius:10px;background:var(--f);color:var(--t);font:15px system-ui,sans-serif}
+.lg-c input:focus{outline:2px solid var(--a);outline-offset:1px}
+.pw{position:relative;display:block}.pw input{padding-right:48px}
+.lg-c .eye{position:absolute;right:6px;top:calc(50% + 3px);transform:translateY(-50%);border:0;background:none;padding:6px 8px;cursor:pointer;font-size:16px;color:var(--t)}
+.lg-c .lg-go{width:100%;padding:13px;margin-top:4px;font-size:15px;border-radius:10px}
+.lg-r{text-align:right;margin:-4px 0 14px;font-size:13px}.lg-pd{text-align:center;margin:20px 0 0;font-size:14px}
+.lg-c .lk{background:none;border:0;color:var(--a);font-weight:600;cursor:pointer;padding:0;font-size:inherit}
+.lg-m{padding:10px 12px;border-radius:10px;margin:0 0 14px;font-size:14px;line-height:1.45}
+.lg-m.err{background:#fdecec;color:#9b1c1c;border:1px solid #f5c2c2}.lg-m.ok{background:#e8f6ee;color:#17603a;border:1px solid #b9e3c9}
+@media(prefers-color-scheme:dark){.lg-m.err{background:#3a1d22;color:#ffb4b4;border-color:#6b2d35}.lg-m.ok{background:#17301f;color:#9be0b4;border-color:#285a3a}}
+@media(max-width:820px){.lg{grid-template-columns:1fr}.lg-b{padding:24px 22px;gap:14px}.lg-b h2{font-size:24px}.lg-pts,.lg-ft{display:none}.lg-f{padding:18px 14px 30px;align-items:start}.lg-c{padding:26px 20px}}
 </style></head><body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 // À REMPLACER : Supabase > Project Settings > API (clé "anon" uniquement)
-const db=supabase.createClient('https://zgrqfcavhvuwiasksfsg.supabase.co','sb_publishable_OBzarCMsivbZRq7IWRpISw_ejOVvLOi');
+let recup=/type=recovery/.test(location.hash);
+const SB=['https://zgrqfcavhvuwiasksfsg.supabase.co','sb_publishable_OBzarCMsivbZRq7IWRpISw_ejOVvLOi'],db=supabase.createClient(...SB);
 const $=s=>document.querySelector(s), esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const today=()=>new Date().toLocaleDateString('sv'), fm=n=>Number(n).toLocaleString('fr-FR',{minimumFractionDigits:2});
 const sum=a=>a.reduce((s,x)=>s+Number(x.montant),0), net=a=>sum(a.filter(x=>x.type=='entree'))-sum(a.filter(x=>x.type=='sortie'));
@@ -272,11 +297,11 @@ const X={
     el.lastChild.innerHTML=L.length?`<p>${L.length} communiqué(s)</p>`+L.map(x=>`<article class="r cq">${entete(p)}<h3 class="ti">COMMUNIQUÉ</h3><h4>${esc(x.titre)}</h4><p class="dt">${flong(x.date)}</p><div class="msg">${corps(x.message)}</div><p class="sg">Fait le ${flong(x.date)}</p><a class="wa np" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('*'+x.titre+'*\n'+flong(x.date)+'\n\n'+x.message+'\n\n— '+p.eglises.nom+', '+p.nom)}">Partager sur WhatsApp</a></article>`).join(''):'<p>Aucun communiqué pour cette période.</p>'};
    el.firstChild.onchange=run;el.firstChild.onsubmit=e=>e.preventDefault();el.querySelector('button').onclick=()=>print();run()}},
  'Utilisateurs':{'Créer':async el=>{const M=await all('membres');el.innerHTML='<div></div><div></div>';const[F,L]=el.children;
-   form(F,[['matricule','Matricule'],['email','Gmail de connexion','email'],['role','Rôle','select',[['pasteur','Pasteur titulaire'],['caissier','Caissier']]]],d=>db.from('utilisateurs').insert({...idOf(M,d),email:d.email.toLowerCase(),paroisse_id:par}));lookup(F,M);
+   form(F,[['matricule','Matricule'],['email','Gmail de connexion','email'],['role','Rôle','select',[['pasteur','Pasteur titulaire'],['caissier','Caissier']]],['mdp','Mot de passe (8 caractères minimum)','password'],['mdp2','Confirmer le mot de passe','password']],creerCompte(M));lookup(F,M);
    await crud(L,'utilisateurs',null,['Matricule','Nom','Gmail','Rôle'],x=>[x.membres.matricule,nom(x.membres),x.email,x.role],{sel:'*,membres(*)'})},
   'Liste':async el=>{const U=await all('utilisateurs','*,membres(*)'),R={pasteur:'Pasteur titulaire',caissier:'Caissier'};
    el.innerHTML=`<form><label>Rôle<select><option value="">Tous les rôles</option>${Object.entries(R).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label></form><div></div>`;
-   const f=el.querySelector('select'),run=()=>{const L=U.filter(x=>!f.value||x.role==f.value);el.lastChild.innerHTML=`<p>${L.length} utilisateur(s)</p>`+table(['N°','Matricule','Nom','Gmail','Rôle'],L.map((x,i)=>[i+1,x.membres.matricule,esc(nom(x.membres)),esc(x.email),R[x.role]]))};f.onchange=run;run()}},
+   const f=el.querySelector('select'),run=()=>{const L=U.filter(x=>!f.value||x.role==f.value);el.lastChild.innerHTML=`<p>${L.length} utilisateur(s)</p>`+table(['N°','Matricule','Nom','Gmail','Rôle',''],L.map((x,i)=>[i+1,x.membres.matricule,esc(nom(x.membres)),esc(x.email),R[x.role],`<button data-r="${esc(x.email)}">Lien de réinitialisation</button>`]))};f.onchange=run;run();el.onclick=async e=>{const m=e.target.dataset.r;if(!m||!confirm('Envoyer un lien de réinitialisation à '+m+' ?'))return;const{error}=await db.auth.resetPasswordForEmail(m,{redirectTo:location.origin+location.pathname});alert(error?gErr(error.message):'Lien envoyé à '+m)}}},
  'Audit':auditPage};
 P=Object.fromEntries(['Accueil','Église','Membres','Département','Serviteurs','Rendez-vous','Offrandes','Cotisations','Présence','Réunion','Événement','Programmes de culte','Matériels','Communiqués','Utilisateurs','Audit','À propos'].map(k=>[k,P[k]||X[k]]));
 let page='Accueil',sub;
@@ -284,24 +309,72 @@ const pick=(o,k)=>Object.fromEntries(k.map(x=>[x,o[x]]));
 function menus(P){const E=P['Église'];
  if(!role)return{};
  if(role=='caissier')return{'Offrandes':pick(P['Offrandes'],['Entrées','Sorties']),'Cotisations':pick(P['Cotisations'],['Entrées','Sorties']),'À propos':P['À propos']};
+ if(role=='membre')return{'Mon espace':monEspace,'Communiqués':pick(P['Communiqués'],['Afficher']),'Événements':evMembre,'Programmes de culte':culteMembre,'À propos':P['À propos']};
  const eg=pick(E,role=='super_admin'?['Églises','Paroisses']:role=='apotre'?['Paroisses']:[]);
  const ma=role=='pasteur'?{}:{'Église':eg};
  if(!par)return{...ma,'À propos':P['À propos']};
- return{'Accueil':P['Accueil'],...ma,...Object.fromEntries(Object.entries(P).filter(([k])=>k!='Accueil'&&k!='Église').map(([k,v])=>[k,role=='pasteur'&&v.Transfert?Object.fromEntries(Object.entries(v).filter(([x])=>x!='Transfert')):v]))}}
-async function show(){const{data:{session}}=await db.auth.getSession();
- if(!session){$('#app').innerHTML='<main><h1>Gestion Église</h1><form><label>E-mail<input type="email" required></label><label>Mot de passe<input type="password" required></label><button class="p">Se connecter</button></form></main>';
-  $('form').onsubmit=async e=>{e.preventDefault();const[m,p]=e.target.querySelectorAll('input');const{error}=await db.auth.signInWithPassword({email:m.value,password:p.value});error?alert(error.message):show()};return}
- const{data:r,error:er}=await db.rpc('mon_role');if(er)return alert(er.message);role=r;
+ return{'Accueil':P['Accueil'],...ma,...Object.fromEntries(Object.entries(P).filter(([k])=>k!='Accueil'&&k!='Église'&&(k!='Audit'||role=='super_admin')).map(([k,v])=>[k,role=='pasteur'&&v.Transfert?Object.fromEntries(Object.entries(v).filter(([x])=>x!='Transfert')):v]))}}
+const gErr=m=>({'Invalid login credentials':'E-mail ou mot de passe incorrect.','Email not confirmed':'Confirmez d’abord votre Gmail avec le lien reçu par e-mail.','User already registered':'Un compte existe déjà avec ce Gmail.'}[m]||(/rate limit|too many/i.test(m)?'Trop de tentatives. Réessayez dans quelques minutes.':/at least/i.test(m)?'Mot de passe trop court (8 caractères minimum).':m));
+const mdp=(n,l,ac,min)=>`<label>${l}<span class="pw"><input name="${n}" type="password" autocomplete="${ac}" ${min?`minlength="${min}"`:''} required><button type="button" class="eye" aria-label="Afficher ou masquer le mot de passe">👁</button></span></label>`;
+const ecran=(mode,msg,pre='')=>{
+ const T={connexion:['Bienvenue','Connectez-vous pour accéder à votre espace.','Se connecter'],inscription:['Créer mon compte','Réservé aux membres déjà enregistrés dans votre paroisse.','Créer mon compte'],oubli:['Mot de passe oublié','Saisissez votre Gmail : nous vous envoyons un lien pour choisir un nouveau mot de passe.','Envoyer le lien'],nouveau:['Nouveau mot de passe','Choisissez un mot de passe d’au moins 8 caractères.','Enregistrer'],lier:['Vérification de votre fiche','Votre compte n’est lié à aucune fiche. Saisissez votre matricule et votre date de naissance. Pasteur ou caissier : demandez à l’administrateur de vous ajouter.','Vérifier']}[mode];
+ const em=`<label>Adresse Gmail<input name="email" type="email" autocomplete="username" value="${esc(pre)}" placeholder="nom@gmail.com" required></label>`;
+ const mat=`<label>Matricule<input name="mat" autocapitalize="characters" placeholder="Ex. M0001" pattern="[Mm][0-9]{4,}" title="Exemple : M0001" required></label><label>Date de naissance<input name="nais" type="date" max="${today()}" required></label>`;
+ const C={connexion:em+mdp('mdp','Mot de passe','current-password')+'<p class="lg-r"><button type="button" class="lk" data-m="oubli">Mot de passe oublié ?</button></p>',inscription:mat+em+mdp('mdp','Mot de passe','new-password',8)+mdp('mdp2','Confirmer le mot de passe','new-password',8),oubli:em,nouveau:mdp('mdp','Nouveau mot de passe','new-password',8)+mdp('mdp2','Confirmer le mot de passe','new-password',8),lier:mat}[mode];
+ const Z={connexion:'Pas encore de compte ? <button type="button" class="lk" data-m="inscription">Créer un compte membre</button>',inscription:'Déjà un compte ? <button type="button" class="lk" data-m="connexion">Se connecter</button>',oubli:'<button type="button" class="lk" data-m="connexion">← Retour à la connexion</button>',nouveau:'',lier:'<button type="button" class="lk" data-m="sortir">Se déconnecter</button>'}[mode];
+ $('#app').innerHTML=`<div class="lg"><aside class="lg-b"><div class="lg-logo"><span aria-hidden="true">⛪</span>EkelApp</div><div><h2>Gérez votre église avec clarté et sérénité</h2><p>Une plateforme sécurisée pour la vie de votre paroisse, des membres aux finances.</p><ul class="lg-pts"><li><i>👥</i>Membres, présences et départements</li><li><i>💰</i>Offrandes et cotisations en FC et USD</li><li><i>📄</i>Rapports PDF et communiqués à partager</li></ul></div><div class="lg-ft">© ${new Date().getFullYear()} EkelApp</div></aside><section class="lg-f"><div class="lg-c"><h1>${T[0]}</h1><p class="lg-s">${T[1]}</p>${msg?`<div class="lg-m ${msg[0]}" role="alert">${esc(msg[1])}</div>`:''}<form>${C}<button class="p lg-go">${T[2]}</button></form><p class="lg-pd">${Z}</p></div></section></div>`;
+ document.querySelectorAll('.lk').forEach(b=>b.onclick=async()=>{if(b.dataset.m=='sortir'){await db.auth.signOut();return show()}ecran(b.dataset.m)});
+ document.querySelectorAll('.eye').forEach(b=>b.onclick=()=>{const i=b.previousElementSibling;i.type=i.type=='password'?'text':'password'});
+ const f=$('.lg-c form');f.onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(f)),fin=(m,t,x)=>ecran(m,[t,x],v.email||'');
+  if(v.mdp2!==undefined&&v.mdp!==v.mdp2)return fin(mode,'err','Les deux mots de passe sont différents.');
+  const b=f.querySelector('.lg-go');b.disabled=true;b.textContent='Veuillez patienter…';const url=location.origin+location.pathname;
+  try{
+   if(mode=='connexion'){const{error}=await db.auth.signInWithPassword({email:v.email.trim(),password:v.mdp});return error?fin('connexion','err',gErr(error.message)):show()}
+   if(mode=='inscription'){const{data,error}=await db.auth.signUp({email:v.email.trim(),password:v.mdp,options:{data:{matricule:v.mat.trim().toUpperCase(),naissance:v.nais},emailRedirectTo:url}});
+    if(error)return fin('inscription','err',gErr(error.message));
+    if(data.user&&data.user.identities?.length===0)return fin('connexion','err','Un compte existe déjà avec ce Gmail. Connectez-vous ou utilisez « Mot de passe oublié ».');
+    if(data.session)return show();
+    return fin('connexion','ok','Compte créé. Ouvrez le lien de confirmation envoyé à votre Gmail, puis connectez-vous.')}
+   if(mode=='oubli'){const{error}=await db.auth.resetPasswordForEmail(v.email.trim(),{redirectTo:url});
+    return error?fin('oubli','err',gErr(error.message)):fin('connexion','ok','Si ce Gmail possède un compte, un lien de réinitialisation vient d’être envoyé. Pensez à vérifier les courriers indésirables.')}
+   if(mode=='nouveau'){const{error}=await db.auth.updateUser({password:v.mdp});if(error)return fin('nouveau','err',gErr(error.message));recup=false;history.replaceState(null,'',location.pathname);return show()}
+   if(mode=='lier'){const{data,error}=await db.rpc('lier_compte',{p_mat:v.mat.trim(),p_nais:v.nais});if(error)return fin('lier','err',error.message);return data?show():fin('lier','err','Matricule ou date de naissance incorrects.')}
+  }catch(x){fin(mode,'err',x.message)}}};
+// Création d'un compte de connexion par l'administrateur (sans perdre sa propre session)
+const creerCompte=M=>async d=>{
+ if((d.mdp||'').length<8)return{error:{message:'Le mot de passe doit contenir au moins 8 caractères.'}};
+ if(d.mdp!==d.mdp2)return{error:{message:'Les deux mots de passe sont différents.'}};
+ const{mdp,mdp2,...x}=d,email=d.email.toLowerCase().trim(),r=await db.from('utilisateurs').insert({...idOf(M,x),email,paroisse_id:par});if(r.error)return r;
+ const tmp=supabase.createClient(...SB,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'ekel-tmp'}});
+ const{data,error}=await tmp.auth.signUp({email,password:d.mdp,options:{emailRedirectTo:location.origin+location.pathname}});
+ if(error)return{error:{message:'Utilisateur enregistré, mais le compte de connexion n’a pas pu être créé : '+gErr(error.message)}};
+ alert(data.user?.identities?.length===0?'Ce Gmail avait déjà un compte : le rôle est ajouté, la personne garde son mot de passe actuel.':'Compte créé. Un lien de confirmation a été envoyé à '+email+' : la personne doit l’ouvrir avant sa première connexion.');return{}};
+// Espace membre (lecture seule)
+const monEspace=async el=>{const{data:d,error}=await db.rpc('mon_profil');if(error||!d){el.innerHTML='<p>Profil indisponible.'+(error?' '+esc(error.message):'')+'</p>';return}
+ const mois=[...Array(6)].map((_,i)=>{const x=new Date();x.setDate(1);x.setMonth(x.getMonth()-5+i);const k=x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0'),y=d.presences.find(z=>z.m==k);return{l:x.toLocaleDateString('fr-FR',{month:'short'}),n:+(y?.n||0),t:+(y?.t||0)}});
+ el.innerHTML=`<section class="hero"><div><h2>${esc([d.nom,d.postnom,d.prenom].filter(Boolean).join(' '))}</h2><p>Matricule ${esc(d.matricule)} · ${esc(d.paroisse)}</p></div></section>
+ <section class="kp">${kpi('🎂','Âge',ageTxt(d.date_naissance)||'—',d.date_naissance?fdate(d.date_naissance):'')}${kpi('✝️','Date de croyance',d.date_croyance?fdate(d.date_croyance):'—')}${kpi('📞','Téléphone',esc(d.telephone||'—'),esc(d.adresse||''))}</section>
+ <section class="gd"><div class="pn"><h3>Mes présences (6 mois)</h3>${mois.map(x=>barre(x.l+' '+x.n+'/'+x.t,x.n,Math.max(x.t,1),'#46307a')).join('')}</div>
+ <div class="pn"><h3>Mes cotisations</h3>${d.cotisations.length?'<ul class="ls">'+d.cotisations.map(c=>`<li><b>${fm(c.total)} ${esc(c.devise||'')}</b><span>${esc(c.libelle)}</span></li>`).join('')+'</ul>':'<p class="vide">Aucune cotisation enregistrée.</p>'}</div></section>`};
+const evMembre=async el=>{const E=await all('evenements');el.innerHTML='<form><label>Afficher<select><option value="f">À venir</option><option value="p">Passés</option><option value="t">Tous</option></select></label></form><div></div>';
+ const f=el.querySelector('select'),run=()=>{const n=today()+new Date().toTimeString().slice(0,5),L=E.filter(x=>f.value=='t'||((x.date+x.heure.slice(0,5)>=n)==(f.value=='f'))).sort((a,b)=>(a.date+a.heure).localeCompare(b.date+b.heure)*(f.value=='p'?-1:1));
+  el.lastChild.innerHTML=table(['Date','Heure','Motif'],L.map(x=>[fdate(x.date),x.heure.slice(0,5),esc(x.motif)]))};f.onchange=run;run()};
+const culteMembre=async el=>{const{data,error}=await db.rpc('programmes_culte');if(error)throw error;
+ el.innerHTML=table(['Date','Thème','Lecture biblique','Modérateur','Prédicateur'],(data||[]).map(x=>[fdate(x.date),esc(x.theme),esc(x.lecture),esc(x.moderateur),esc(x.predicateur)]))};
+async function show(){if(recup)return ecran('nouveau');const{data:{session}}=await db.auth.getSession();
+ if(!session)return ecran('connexion');
+ const{data:r,error:er}=await db.rpc('mon_role');if(er)return alert(er.message);role=r;if(!role)return ecran('lier');
  const{data:ps}=await db.from('paroisses').select('id,nom').order('nom');if(!ps?.some(x=>x.id==par))par=ps?.[0]?.id;
  const M=menus(P);if(!M[page]){page=Object.keys(M)[0]||'À propos';sub=null}
  let v=M[page]||P['À propos'];const subs=typeof v=='object'?Object.keys(v):null;if(subs){if(!v[sub])sub=subs[0];v=v[sub]}
  const btn=(a,c,k)=>a.map(x=>`<button data-${k}="${x}" class="${x==c?'on':''}">${x}</button>`).join('');
- const ico={'Accueil':'🏠','Église':'⛪','Membres':'👥','Département':'🏢','Serviteurs':'🙏','Rendez-vous':'📅','Offrandes':'💰','Cotisations':'💳','Présence':'✅','Réunion':'🤝','Événement':'🎉','Programmes de culte':'📖','Matériels':'📦','Communiqués':'📢','Utilisateurs':'👤','Audit':'🔎','À propos':'ℹ️'};
- $('#app').innerHTML=`<nav aria-label="Menu"><strong>EkelApp</strong>${Object.keys(M).map(x=>`<button data-p="${x}" class="${x==page?'on':''}"><span aria-hidden="true">${ico[x]}</span>${x}</button>`).join('')}<button id="out">⎋ Se déconnecter</button></nav><div class="ov"></div><div class="shell"><div class="top"><button id="burger" aria-label="Ouvrir le menu">☰</button><b>${page}</b>${ps?.length?`<select id="par" aria-label="Paroisse">${ps.map(x=>`<option value="${x.id}" ${x.id==par?'selected':''}>${esc(x.nom)}</option>`).join('')}</select>`:''}</div><main><h1>${page}</h1>${subs?`<div class="s">${btn(subs,sub,'s')}</div>`:''}<div id="v">Chargement…</div></main></div>`;
+ const ico={'Accueil':'🏠','Église':'⛪','Membres':'👥','Département':'🏢','Serviteurs':'🙏','Rendez-vous':'📅','Offrandes':'💰','Cotisations':'💳','Présence':'✅','Réunion':'🤝','Événement':'🎉','Programmes de culte':'📖','Matériels':'📦','Communiqués':'📢','Utilisateurs':'👤','Audit':'🔎','Mon espace':'🏠','Événements':'🎉','À propos':'ℹ️'};
+ $('#app').innerHTML=`<nav aria-label="Menu"><strong>EkelApp</strong>${Object.keys(M).map(x=>`<button data-p="${x}" class="${x==page?'on':''}"><span aria-hidden="true">${ico[x]}</span>${x}</button>`).join('')}<button id="out">⎋ Se déconnecter</button></nav><div class="ov"></div><div class="shell"><div class="top"><button id="burger" aria-label="Ouvrir le menu">☰</button><b>${page}</b>${ps?.length>1?`<select id="par" aria-label="Paroisse">${ps.map(x=>`<option value="${x.id}" ${x.id==par?'selected':''}>${esc(x.nom)}</option>`).join('')}</select>`:''}</div><main><h1>${page}</h1>${subs?`<div class="s">${btn(subs,sub,'s')}</div>`:''}<div id="v">Chargement…</div></main></div>`;
  document.querySelectorAll('[data-p],[data-s]').forEach(b=>b.onclick=()=>{if(b.dataset.p){page=b.dataset.p;sub=null}else sub=b.dataset.s;show()});
  if($('#par'))$('#par').onchange=e=>{par=+e.target.value;show()};
  $('#burger').onclick=()=>$('nav').classList.add('open');$('.ov').onclick=()=>$('nav').classList.remove('open');
  $('#out').onclick=async()=>{await db.auth.signOut();show()};
  const el=$('#v'),box=document.createElement('div');try{await v(el.appendChild(box));el.firstChild.textContent=''}catch(x){el.textContent='Erreur : '+x.message}}
+db.auth.onAuthStateChange(ev=>{if(ev=='PASSWORD_RECOVERY'){recup=true;setTimeout(show,0)}});
 show();
 </script></body></html>
