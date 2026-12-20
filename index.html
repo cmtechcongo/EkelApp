@@ -1,5 +1,14 @@
 <!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Gestion Église</title>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EkelApp - Gestion d'église</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2a1c52">
+<meta name="description" content="Gestion des membres, présences, offrandes, cotisations et communiqués de votre église.">
+<link rel="icon" type="image/png" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="EkelApp">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
 :root{--f:#f6f7fb;--c:#fff;--t:#1d1b33;--a:#46307a;--o:#b8892b;--l:#d9d8e6;color-scheme:light}
 @media(prefers-color-scheme:dark){:root{--f:#14121f;--c:#1f1c30;--t:#eeecf8;--a:#8a70cc;--o:#d9ac4e;--l:#3a3654;color-scheme:dark}}
@@ -23,7 +32,7 @@ label{display:grid;gap:4px}input,select,textarea{font:inherit;width:100%;padding
 .w{grid-column:1/-1}.s{display:flex;gap:6px;overflow-x:auto}.tb{overflow-x:auto;background:var(--c)}table{border-collapse:collapse;width:100%}td,th{padding:8px;border-bottom:1px solid var(--l);text-align:left;vertical-align:top}
 input[type=checkbox]{width:auto}[hidden]{display:none!important}
 .r{background:#fff;color:#000;padding:12px;overflow-x:auto}.r header{display:flex;align-items:center;gap:8px;text-align:center}.r header div{flex:1}.r img{width:70px;height:70px;object-fit:contain}.r h2,.r h3,.r p{margin:4px 0}.r h3{text-align:center;margin:14px 0}.r td,.r th{border:1px solid #000;padding:5px}
-@media print{body{background:#fff}.shell{margin:0!important}.top,.parbar,.ov,nav,h1,.s,#par,form,.np{display:none!important}main{padding:0;max-width:none}.r{padding:0;overflow:visible;font-size:12px}}
+@media print{body{background:#fff}.shell{margin:0!important}.top,.parbar,.maj,.hl,.ov,nav,h1,.s,#par,form,.np{display:none!important}main{padding:0;max-width:none}.r{padding:0;overflow:visible;font-size:12px}}
 .age{display:block;margin-top:6px;font-weight:600}.ac{position:static;transform:none;width:auto;display:flex;flex-direction:row;flex-wrap:wrap;gap:8px;padding:0;background:none;margin-bottom:14px}.ac button{display:inline-flex;border:1px solid var(--l);border-radius:20px;background:var(--c);padding:8px 14px}.ac button:hover{border-color:var(--a)}.wa{display:inline-block;margin-top:14px;padding:8px 14px;border-radius:20px;background:#25d366;color:#fff;text-decoration:none;font:600 14px system-ui,sans-serif}
 .hero{display:flex;align-items:center;gap:16px;padding:22px;border-radius:16px;color:#fff;background:linear-gradient(135deg,#2a1c52,#46307a 55%,#7a5bc2);box-shadow:0 8px 24px #2a1c5240;margin:8px 0 16px}
 .hero img{width:64px;height:64px;object-fit:contain;background:#fff;border-radius:50%;padding:4px}.hero h2{margin:0;font:600 22px Georgia,serif}.hero p{margin:4px 0 0;opacity:.85}
@@ -69,6 +78,7 @@ input[type=checkbox]{width:auto}[hidden]{display:none!important}
 .who{display:flex;flex-direction:column;align-items:flex-end;line-height:1.25;min-width:0;max-width:55%}.who span{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.who small{font-size:11px;opacity:.7}
 .parbar{flex-wrap:wrap;display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--c);border-bottom:1px solid var(--l)}.parbar label{font-size:13px;font-weight:600;opacity:.8}.parbar select{width:auto;min-width:200px;max-width:100%}
 .tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.tabs button{border:1px solid var(--l);background:var(--c);color:var(--t);border-radius:20px;padding:8px 14px;cursor:pointer}.tabs .on{background:var(--a);color:#fff;border-color:var(--a)}
+.maj,.hl{font:600 14px system-ui,sans-serif}.maj{position:fixed;left:12px;right:12px;bottom:12px;z-index:60;display:flex;gap:12px;justify-content:space-between;align-items:center;background:#2a1c52;color:#fff;padding:12px 16px;border-radius:12px;box-shadow:0 8px 24px #0006}.maj button{background:#fff;color:#2a1c52;border:0;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer}.hl{background:#b8892b;color:#fff;text-align:center;padding:8px 12px;position:sticky;top:0;z-index:70}
 </style></head><body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -354,7 +364,22 @@ function menus(P){const E=P['Église'];
  const ma=role=='pasteur'?{}:{'Église':eg};
  if(!par)return{...ma,'À propos':P['À propos']};
  return{'Accueil':P['Accueil'],...ma,...Object.fromEntries(Object.entries(P).filter(([k])=>k!='Accueil'&&k!='Église'&&(k!='Audit'||role=='super_admin')).map(([k,v])=>[k,role=='pasteur'&&v.Transfert?Object.fromEntries(Object.entries(v).filter(([x])=>x!='Transfert')):v]))}}
-const gErr=m=>({'Invalid login credentials':'E-mail ou mot de passe incorrect.','Email not confirmed':'Confirmez d’abord votre Gmail avec le lien reçu par e-mail.','User already registered':'Un compte existe déjà avec ce Gmail.'}[m]||(/rate limit|too many/i.test(m)?'Trop de tentatives. Réessayez dans quelques minutes.':/at least/i.test(m)?'Mot de passe trop court (8 caractères minimum).':m));
+// PWA : installation, mise à jour et mode hors ligne
+let instEvt=null;
+const montrerInstall=()=>{const z=$('.lg-pd');if(!z||$('#inst')||$('#inst-ios'))return;const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)&&!navigator.standalone;
+ if(instEvt)z.insertAdjacentHTML('beforeend','<br><button type="button" class="lk" id="inst">📲 Installer l’application</button>');
+ else if(ios)z.insertAdjacentHTML('beforeend','<br><small id="inst-ios">iPhone : touchez Partager puis « Sur l’écran d’accueil ».</small>');
+ const b=$('#inst');if(b)b.onclick=async()=>{instEvt.prompt();await instEvt.userChoice;instEvt=null;b.remove()}};
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;montrerInstall()});
+addEventListener('appinstalled',()=>{instEvt=null;$('#inst')?.remove()});
+const horsLigne=()=>{const b=$('.hl');if(!navigator.onLine&&!b)document.body.insertAdjacentHTML('afterbegin','<div class="hl">Hors ligne : consultation limitée, aucune donnée ne peut être enregistrée.</div>');else if(navigator.onLine&&b)b.remove()};
+addEventListener('online',horsLigne);addEventListener('offline',horsLigne);horsLigne();
+if('serviceWorker' in navigator)addEventListener('load',async()=>{try{const reg=await navigator.serviceWorker.register('sw.js');
+ const proposer=w=>{if(!navigator.serviceWorker.controller||$('.maj'))return;document.body.insertAdjacentHTML('beforeend','<div class="maj">Nouvelle version disponible <button>Actualiser</button></div>');$('.maj button').onclick=()=>w.postMessage({type:'SKIP_WAITING'})};
+ if(reg.waiting)proposer(reg.waiting);
+ reg.addEventListener('updatefound',()=>{const w=reg.installing;w?.addEventListener('statechange',()=>{if(w.state==='installed')proposer(w)})});
+ let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(rl)return;rl=true;location.reload()})}catch(e){}});
+const gErr=m=>({'Invalid login credentials':'E-mail ou mot de passe incorrect.','Email not confirmed':'Confirmez d’abord votre Gmail avec le lien reçu par e-mail.','User already registered':'Un compte existe déjà avec ce Gmail.'}[m]||(/failed to fetch|networkerror|load failed/i.test(m)?'Connexion internet indisponible. Vérifiez votre réseau.':/rate limit|too many/i.test(m)?'Trop de tentatives. Réessayez dans quelques minutes.':/at least/i.test(m)?'Mot de passe trop court (8 caractères minimum).':m));
 const mdp=(n,l,ac,min)=>`<label>${l}<span class="pw"><input name="${n}" type="password" autocomplete="${ac}" ${min?`minlength="${min}"`:''} required><button type="button" class="eye" aria-label="Afficher ou masquer le mot de passe">👁</button></span></label>`;
 const ecran=(mode,msg,pre='')=>{
  const T={connexion:['Bienvenue','Connectez-vous pour accéder à votre espace.','Se connecter'],inscription:['Créer mon compte','Réservé aux membres déjà enregistrés dans votre paroisse.','Créer mon compte'],oubli:['Mot de passe oublié','Saisissez votre Gmail : nous vous envoyons un lien pour choisir un nouveau mot de passe.','Envoyer le lien'],nouveau:['Nouveau mot de passe','Choisissez un mot de passe d’au moins 8 caractères.','Enregistrer'],lier:['Vérification de votre fiche','Votre compte n’est lié à aucune fiche. Saisissez votre matricule et votre date de naissance. Pasteur ou caissier : demandez à l’administrateur de vous ajouter.','Vérifier']}[mode];
@@ -365,6 +390,7 @@ const ecran=(mode,msg,pre='')=>{
  $('#app').innerHTML=`<div class="lg"><aside class="lg-b"><div class="lg-logo"><span aria-hidden="true">⛪</span>EkelApp</div><div><h2>Gérez votre église avec clarté et sérénité</h2><p>Une plateforme sécurisée pour la vie de votre paroisse, des membres aux finances.</p><ul class="lg-pts"><li><i>👥</i>Membres, présences et départements</li><li><i>💰</i>Offrandes et cotisations en FC et USD</li><li><i>📄</i>Rapports PDF et communiqués à partager</li></ul></div><div class="lg-ft">© ${new Date().getFullYear()} EkelApp</div></aside><section class="lg-f"><div class="lg-c"><h1>${T[0]}</h1><p class="lg-s">${T[1]}</p>${msg?`<div class="lg-m ${msg[0]}" role="alert">${esc(msg[1])}</div>`:''}<form>${C}<button class="p lg-go">${T[2]}</button></form><p class="lg-pd">${Z}</p></div></section></div>`;
  document.querySelectorAll('.lk').forEach(b=>b.onclick=async()=>{if(b.dataset.m=='sortir'){await db.auth.signOut();return show()}ecran(b.dataset.m)});
  document.querySelectorAll('.eye').forEach(b=>b.onclick=()=>{const i=b.previousElementSibling;i.type=i.type=='password'?'text':'password'});
+ montrerInstall();
  const f=$('.lg-c form');f.onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(f)),fin=(m,t,x)=>ecran(m,[t,x],v.email||'');
   if(v.mdp2!==undefined&&v.mdp!==v.mdp2)return fin(mode,'err','Les deux mots de passe sont différents.');
   const b=f.querySelector('.lg-go');b.disabled=true;b.textContent='Veuillez patienter…';const url=location.origin+location.pathname;
