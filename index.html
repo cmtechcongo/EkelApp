@@ -68,6 +68,7 @@ input[type=checkbox]{width:auto}[hidden]{display:none!important}
 .kv{width:100%;border-collapse:collapse;margin:12px 0}.kv th,.kv td{padding:8px 10px;border:1px solid var(--l);text-align:left}.kv th{width:30%;background:#00000008}.cq h5{margin:18px 0 6px;font-size:15px;text-transform:uppercase;letter-spacing:1px}
 .who{display:flex;flex-direction:column;align-items:flex-end;line-height:1.25;min-width:0;max-width:55%}.who span{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.who small{font-size:11px;opacity:.7}
 .parbar{flex-wrap:wrap;display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--c);border-bottom:1px solid var(--l)}.parbar label{font-size:13px;font-weight:600;opacity:.8}.parbar select{width:auto;min-width:200px;max-width:100%}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.tabs button{border:1px solid var(--l);background:var(--c);color:var(--t);border-radius:20px;padding:8px 14px;cursor:pointer}.tabs .on{background:var(--a);color:#fff;border-color:var(--a)}
 </style></head><body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -178,6 +179,19 @@ const reunions=passee=>async el=>{const R=await all('reunions'),n=()=>today()+ne
  el.onclick=async e=>{const t=e.target.dataset;if(t.b)return draw();if(t.i)return print();if(!t.v)return;
   const r=R.find(x=>x.id==t.v),{data:p,error}=await db.from('paroisses').select('*,eglises(*)').eq('id',par).single();if(error)return alert(error.message);
   el.innerHTML=`<p class="np"><button data-b="1">← Retour à la liste</button> <button class="p" data-i="1">Imprimer / PDF</button></p><article class="r cq">${entete(p)}<h3 class="ti">RAPPORT DE RÉUNION</h3><h4>${esc(r.motif)}</h4><table class="kv"><tr><th>Date</th><td>${flong(r.date)}</td></tr><tr><th>Heure</th><td>${hh(r)}</td></tr><tr><th>Dirigeant</th><td>${esc(r.dirigeant||'—')}</td></tr></table><h5>Ordre du jour</h5><div class="msg">${r.ordre_du_jour?corps(r.ordre_du_jour):'<p>—</p>'}</div><h5>Décision(s)</h5><div class="msg">${r.decision?corps(r.decision):'<p>—</p>'}</div></article>`}};
+// Programmes de culte et prédications
+const JN=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'],JOURS=JN.map(j=>[j,j]);
+document.addEventListener('change',e=>{if(e.target.name!='date')return;const j=e.target.form?.querySelector('[name=jour]');if(j&&e.target.value)j.value=JN[new Date(e.target.value+'T12:00').getDay()]});
+const dFiltre='<label>Du<input type="date"></label><label>Au<input type="date"></label>',dans=(f,d)=>(!f[0].value||d>=f[0].value)&&(!f[1].value||d<=f[1].value);
+const progRapport=async el=>{const A=await all('programmes');await doc(el,dFiltre,f=>{const L=A.filter(x=>dans(f,x.date)).sort((a,b)=>(a.date+a.heure).localeCompare(b.date+b.heure));
+ return'<h3>PROGRAMME DES CULTES</h3>'+(L.length?table(['N°','Jour','Date','Heure'],L.map((x,i)=>[i+1,esc(x.jour),fdate(x.date),x.heure.slice(0,5)])):'<p>Aucun programme pour cette période.</p>')})};
+const predRapport=async el=>{const A=await all('predications');await doc(el,dFiltre,f=>{const L=A.filter(x=>dans(f,x.date)).sort((a,b)=>a.date.localeCompare(b.date));
+ return'<h3>RAPPORT DES PRÉDICATIONS</h3>'+(L.length?table(['N°','Jour et date','Grand thème','Sous-thème','Lecture biblique','Note'],L.map((x,i)=>[i+1,esc(x.jour)+' '+fdate(x.date),esc(x.grand_theme),esc(x.sous_theme),esc(x.lecture),esc(x.note)])):'<p>Aucune prédication pour cette période.</p>')})};
+const predic=async el=>{el.innerHTML=`<div class="tabs np"><button data-t="n" class="on">${ro?'Liste':'Nouvelle prédication'}</button><button data-t="a">Affiche</button></div><div></div>`;const C=el.lastChild;
+ const go=t=>{el.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));return t=='n'?crud(C,'predications',[['jour','Jour','select',JOURS],['date','Date','date'],['grand_theme','Grand thème'],['sous_theme','Sous-thème'],['lecture','Lecture biblique'],['note','Note','area']],['Jour','Date','Grand thème','Sous-thème','Lecture biblique','Note'],x=>[x.jour,x.date,x.grand_theme,x.sous_theme,x.lecture,x.note]):predRapport(C)};
+ el.firstChild.onclick=e=>{const t=e.target.dataset.t;if(t)go(t)};go('n')};
+const progMembre=async el=>{const A=await all('programmes');el.innerHTML=table(['Jour','Date','Heure'],A.sort((a,b)=>(b.date+b.heure).localeCompare(a.date+a.heure)).map(x=>[esc(x.jour),fdate(x.date),x.heure.slice(0,5)]))};
+const predMembre=async el=>{const A=await all('predications');el.innerHTML=table(['Jour et date','Grand thème','Sous-thème','Lecture biblique'],A.sort((a,b)=>b.date.localeCompare(a.date)).map(x=>[esc(x.jour)+' '+fdate(x.date),esc(x.grand_theme),esc(x.sous_theme),esc(x.lecture)]))};
 const entete=p=>{const E=p.eglises,logo=E.logo?.startsWith('data:image/')?`<img src="${esc(E.logo)}" alt="Logo">`:'<span></span>';
  return `<header>${logo}<div><h2>${esc(E.nom)}</h2><h3 style="margin:4px">${esc(p.nom)}</h3><p>${esc(p.sigle)}</p><p>${esc(p.adresse)}</p></div>${logo}</header>`};
 let P={
@@ -274,7 +288,10 @@ let P={
   'Passées':reunions(true),
   'Futures':reunions(false)},
  'Événement':{'Nouveau':el=>crud(el,'evenements',evts,['Date','Heure','Motif'],x=>[x.date,x.heure.slice(0,5),x.motif]),'Passés':liste(true),'Futurs':liste(false),'Culte':culte},
- 'Programmes de culte':culte,
+ 'Programmes de culte':{
+   'Nouveau programme':el=>crud(el,'programmes',[['jour','Jour','select',JOURS],['date','Date','date'],['heure','Heure','time']],['Jour','Date','Heure'],x=>[x.jour,x.date,x.heure.slice(0,5)]),
+   'Afficher':progRapport,
+   'Prédication':predic},
  'À propos':el=>el.innerHTML='<p>Gestion Église : membres, finances et activités de l’église.</p>'};
 // Rapport imprimable avec en-tête et filtres
 async function doc(el,filtres,rendu){const{data:p,error}=await db.from('paroisses').select('*,eglises(*)').eq('id',par).single();if(error)throw error;
@@ -324,14 +341,14 @@ const X={
 P=Object.fromEntries(['Accueil','Église','Membres','Département','Serviteurs','Rendez-vous','Offrandes','Cotisations','Présence','Réunion','Événement','Programmes de culte','Matériels','Communiqués','Utilisateurs','Audit','À propos'].map(k=>[k,P[k]||X[k]]));
 let page='Accueil',sub;
 const pick=(o,k)=>Object.fromEntries(k.map(x=>[x,o[x]]));
-const LECT={'Membres':['Nouveau membre→Liste','Statuts','Rapport PDF'],'Département':['Soldes','Rapport','Historique','Liste membres'],'Serviteurs':['Rapport PDF'],'Rendez-vous':0,'Offrandes':['Entrées','Sorties','Caisse','Inventaire','Rapport','Historique'],'Cotisations':['Entrées','Sorties','Rapport','Soldes','Historique'],'Réunion':['Passées','Futures'],'Événement':['Passés','Futurs','Culte'],'Programmes de culte':0,'Matériels':['Nouveau→Liste','Rapport'],'Communiqués':['Afficher']};
+const LECT={'Membres':['Nouveau membre→Liste','Statuts','Rapport PDF'],'Département':['Soldes','Rapport','Historique','Liste membres'],'Serviteurs':['Rapport PDF'],'Rendez-vous':0,'Offrandes':['Entrées','Sorties','Caisse','Inventaire','Rapport','Historique'],'Cotisations':['Entrées','Sorties','Rapport','Soldes','Historique'],'Réunion':['Passées','Futures'],'Événement':['Passés','Futurs','Culte'],'Programmes de culte':['Nouveau programme→Liste','Afficher','Prédication'],'Matériels':['Nouveau→Liste','Rapport'],'Communiqués':['Afficher']};
 // Caissier : lecture seule partout, sauf l'ajout d'entrées et de sorties (offrandes et cotisations)
 const lecture=P=>({'Accueil':P['Accueil'],...Object.fromEntries(Object.entries(LECT).map(([k,l])=>[k,l?Object.fromEntries(l.map(x=>{const[a,b]=x.split('→');return[b||a,P[k][a]]}).filter(([,f])=>f)):P[k]])),'À propos':P['À propos']});
 function menus(P){const E=P['Église'];
  if(!role)return{};
  if(role=='caissier')return lecture(P);
  if(role=='evangeliste'||role=='ancien')return{...(role=='evangeliste'?{'Membres':pick(P['Membres'],['Nouveau membre','Statuts','Rapport PDF']),'Présence':P['Présence']}:{}),'Programmes de culte':P['Programmes de culte'],'Événement':P['Événement'],'Matériels':P['Matériels'],'Communiqués':P['Communiqués'],'À propos':P['À propos']};
- if(role=='membre')return{'Mon espace':monEspace,'Communiqués':pick(P['Communiqués'],['Afficher']),'Événements':evMembre,'Programmes de culte':culteMembre,'À propos':P['À propos']};
+ if(role=='membre')return{'Mon espace':monEspace,'Communiqués':pick(P['Communiqués'],['Afficher']),'Événements':evMembre,'Programmes de culte':{'Programme':progMembre,'Prédications':predMembre},'À propos':P['À propos']};
  const eg=pick(E,role=='super_admin'?['Églises','Paroisses']:role=='apotre'?['Paroisses']:[]);
  const ma=role=='pasteur'?{}:{'Église':eg};
  if(!par)return{...ma,'À propos':P['À propos']};
