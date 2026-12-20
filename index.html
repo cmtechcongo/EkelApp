@@ -183,15 +183,15 @@ const reunions=passee=>async el=>{const R=await all('reunions'),n=()=>today()+ne
 const JN=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'],JOURS=JN.map(j=>[j,j]);
 document.addEventListener('change',e=>{if(e.target.name!='date')return;const j=e.target.form?.querySelector('[name=jour]');if(j&&e.target.value)j.value=JN[new Date(e.target.value+'T12:00').getDay()]});
 const hp=x=>x.heure.slice(0,5)+(x.heure_fin?' - '+x.heure_fin.slice(0,5):'');
+const ordJ=(a,b)=>((JN.indexOf(a.jour)+6)%7-(JN.indexOf(b.jour)+6)%7)||a.heure.localeCompare(b.heure);
 const dFiltre='<label>Du<input type="date"></label><label>Au<input type="date"></label>',dans=(f,d)=>(!f[0].value||d>=f[0].value)&&(!f[1].value||d<=f[1].value);
-const progRapport=async el=>{const A=await all('programmes');await doc(el,dFiltre,f=>{const L=A.filter(x=>dans(f,x.date)).sort((a,b)=>(a.date+a.heure).localeCompare(b.date+b.heure));
- return'<h3>PROGRAMME DES CULTES</h3>'+(L.length?table(['N°','Jour','Date','Libellé','Heures'],L.map((x,i)=>[i+1,esc(x.jour),fdate(x.date),esc(x.libelle),hp(x)])):'<p>Aucun programme pour cette période.</p>')})};
+const progRapport=async el=>{const A=(await all('programmes')).sort(ordJ);await doc(el,'',()=>'<h3>PROGRAMME DES CULTES</h3>'+(A.length?table(['N°','Jour','Libellé','Heures'],A.map((x,i)=>[i+1,esc(x.jour),esc(x.libelle),hp(x)])):'<p>Aucun programme enregistré.</p>'))};
 const predRapport=async el=>{const A=await all('predications');await doc(el,dFiltre,f=>{const L=A.filter(x=>dans(f,x.date)).sort((a,b)=>a.date.localeCompare(b.date));
  return'<h3>RAPPORT DES PRÉDICATIONS</h3>'+(L.length?table(['N°','Jour et date','Grand thème','Sous-thème','Lecture biblique','Note'],L.map((x,i)=>[i+1,esc(x.jour)+' '+fdate(x.date),esc(x.grand_theme),esc(x.sous_theme),esc(x.lecture),esc(x.note)])):'<p>Aucune prédication pour cette période.</p>')})};
 const predic=async el=>{el.innerHTML=`<div class="tabs np"><button data-t="n" class="on">${ro?'Liste':'Nouvelle prédication'}</button><button data-t="a">Affiche</button></div><div></div>`;const C=el.lastChild;
  const go=t=>{el.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));return t=='n'?crud(C,'predications',[['jour','Jour','select',JOURS],['date','Date','date'],['grand_theme','Grand thème'],['sous_theme','Sous-thème'],['lecture','Lecture biblique'],['note','Note','area']],['Jour','Date','Grand thème','Sous-thème','Lecture biblique','Note'],x=>[x.jour,x.date,x.grand_theme,x.sous_theme,x.lecture,x.note]):predRapport(C)};
  el.firstChild.onclick=e=>{const t=e.target.dataset.t;if(t)go(t)};go('n')};
-const progMembre=async el=>{const A=await all('programmes');el.innerHTML=table(['Jour','Date','Libellé','Heures'],A.sort((a,b)=>(b.date+b.heure).localeCompare(a.date+a.heure)).map(x=>[esc(x.jour),fdate(x.date),esc(x.libelle),hp(x)]))};
+const progMembre=async el=>{const A=(await all('programmes')).sort(ordJ);el.innerHTML=table(['Jour','Libellé','Heures'],A.map(x=>[esc(x.jour),esc(x.libelle),hp(x)]))};
 const predMembre=async el=>{const A=await all('predications');el.innerHTML=table(['Jour et date','Grand thème','Sous-thème','Lecture biblique'],A.sort((a,b)=>b.date.localeCompare(a.date)).map(x=>[esc(x.jour)+' '+fdate(x.date),esc(x.grand_theme),esc(x.sous_theme),esc(x.lecture)]))};
 const entete=p=>{const E=p.eglises,logo=E.logo?.startsWith('data:image/')?`<img src="${esc(E.logo)}" alt="Logo">`:'<span></span>';
  return `<header>${logo}<div><h2>${esc(E.nom)}</h2><h3 style="margin:4px">${esc(p.nom)}</h3><p>${esc(p.sigle)}</p><p>${esc(p.adresse)}</p></div>${logo}</header>`};
@@ -290,7 +290,7 @@ let P={
   'Futures':reunions(false)},
  'Événement':{'Nouveau':el=>crud(el,'evenements',evts,['Date','Heure','Motif'],x=>[x.date,x.heure.slice(0,5),x.motif]),'Passés':liste(true),'Futurs':liste(false),'Culte':culte},
  'Programmes de culte':{
-   'Nouveau programme':el=>crud(el,'programmes',[['jour','Jour','select',JOURS],['date','Date','date'],['libelle','Libellé'],['heure','Heure de début','time'],['heure_fin','Heure de fin','time']],['Jour','Date','Libellé','Heures'],x=>[x.jour,x.date,x.libelle,hp(x)]),
+   'Nouveau programme':el=>crud(el,'programmes',[['jour','Jour','select',JOURS],['libelle','Libellé'],['heure','Heure de début','time'],['heure_fin','Heure de fin','time']],['Jour','Libellé','Heures'],x=>[x.jour,x.libelle,hp(x)]),
    'Afficher':progRapport,
    'Prédication':predic},
  'À propos':el=>el.innerHTML='<p>Gestion Église : membres, finances et activités de l’église.</p>'};
