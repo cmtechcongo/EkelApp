@@ -79,6 +79,14 @@ input[type=checkbox]{width:auto}[hidden]{display:none!important}
 .parbar{flex-wrap:wrap;display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--c);border-bottom:1px solid var(--l)}.parbar label{font-size:13px;font-weight:600;opacity:.8}.parbar select{width:auto;min-width:200px;max-width:100%}
 .tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.tabs button{border:1px solid var(--l);background:var(--c);color:var(--t);border-radius:20px;padding:8px 14px;cursor:pointer}.tabs .on{background:var(--a);color:#fff;border-color:var(--a)}
 .maj,.hl{font:600 14px system-ui,sans-serif}.maj{position:fixed;left:12px;right:12px;bottom:12px;z-index:60;display:flex;gap:12px;justify-content:space-between;align-items:center;background:#2a1c52;color:#fff;padding:12px 16px;border-radius:12px;box-shadow:0 8px 24px #0006}.maj button{background:#fff;color:#2a1c52;border:0;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer}.hl{background:#b8892b;color:#fff;text-align:center;padding:8px 12px;position:sticky;top:0;z-index:70}
+.sd{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.cd{display:flex;flex-direction:column;gap:6px;background:var(--c);border:1px solid var(--l);border-top:4px solid var(--a);border-radius:14px;padding:16px 18px;box-shadow:0 2px 12px #0000000d}
+.cd h4{margin:0 0 4px;font-size:15px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cd .mt{display:flex;align-items:baseline;gap:6px}.cd .mt b{font-size:26px;letter-spacing:-.5px}.cd .mt span{opacity:.7;font-weight:600}
+.cd .mt.z{opacity:.4}.cd .mt.neg b{color:#b3261e}.cd small{opacity:.7;margin-top:-4px}
+.cd.tot{background:linear-gradient(135deg,#2a1c52,#46307a 60%,#7a5bc2);color:#fff;border:0;box-shadow:0 8px 22px #2a1c5240}
+.bg{font-size:11px;padding:3px 9px;border-radius:20px;background:#e8f6ee;color:#17603a;font-weight:700;white-space:nowrap}.bg.f{background:#ececf1;color:#555}
+.ops{margin-top:22px}.ops h3{margin:0 0 4px}
 </style></head><body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -122,10 +130,18 @@ const evts=[['date','Date','date'],['heure','Heure','time'],['motif','Motif']];
 const liste=passe=>el=>{const lim=today()+new Date().toTimeString().slice(0,5),f=x=>(x.date+x.heure.slice(0,5)<lim)==passe;
  return crud(el,'evenements',null,['Date','Heure','Motif'],x=>[x.date,x.heure.slice(0,5),x.motif],{filter:f,sort:(a,b)=>(passe?-1:1)*(a.date+a.heure).localeCompare(b.date+b.heure)})};
 const mvt=(type,cot)=>async el=>{const C=await all(cot?'cotisations':'offrandes'),M=cot?await all('membres'):[];
- const L=C.filter(c=>!cot||type=='sortie'||c.en_cours).map(c=>[c.id,cot?c.libelle:c.nom]),key=cot?'cotisation_id':'offrande_id';
+ const L=C.filter(c=>!cot||type=='sortie'||c.en_cours).map(c=>[c.id,cot?c.libelle:c.nom]),key=cot?'cotisation_id':'offrande_id',tab=cot?'mvt_cotisations':'mvt_offrandes';
  form(el,[['date','Date','date'],[key,cot?'Libellé':'Compte','select',L],...(cot&&type=='entree'?[['matricule','Matricule membre']]:[]),['montant','Montant','number'],fdv,...(type=='sortie'?[['motif','Motif']]:[])],
- d=>db.from(cot?'mvt_cotisations':'mvt_offrandes').insert({...(cot&&type=='entree'?idOf(M,d):d),type,paroisse_id:par}));
- if(cot&&type=='entree')lookup(el,M)};
+ d=>db.from(tab).insert({...(cot&&type=='entree'?idOf(M,d):d),type,paroisse_id:par}));
+ if(cot&&type=='entree')lookup(el,M);
+ // Opérations déjà enregistrées (les plus récentes d'abord)
+ el.insertAdjacentHTML('beforeend','<div class="ops"><p class="vide">Chargement des opérations…</p></div>');const O=el.querySelector('.ops');
+ const MT=cot&&type=='entree'?Object.fromEntries((await all('membres','*',true)).map(m=>[m.id,m])):{};
+ const R=(await all(tab,`*,${cot?'cotisations(libelle)':'offrandes(nom)'}`)).filter(x=>x.type==type&&!x.change_id).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+ const tot=DV.map(([d])=>{const t=sum(dv(R,d));return t?fm(t)+' '+d:''}).filter(Boolean).join(' · ')||'—',nom1=x=>esc(cot?x.cotisations.libelle:x.offrandes.nom),mt=x=>fm(x.montant)+' '+(x.devise||'(à classer)');
+ const head=['Date',cot?'Libellé':'Compte',...(cot&&type=='entree'?['Membre']:[]),'Montant',...(type=='sortie'?['Motif']:[]),'Saisi par'];
+ const lignes=R.slice(0,100).map(x=>[fdate(x.date),nom1(x),...(cot&&type=='entree'?[x.membre_id&&MT[x.membre_id]?esc(MT[x.membre_id].matricule+' · '+nom(MT[x.membre_id])):'—']:[]),mt(x),...(type=='sortie'?[esc(x.motif)]:[]),esc(x.saisi_par||'—')]);
+ O.innerHTML=`<h3>${type=='entree'?'Entrées':'Sorties'} enregistrées</h3><p>${R.length} opération(s) · Total : ${tot}${R.length>100?' · 100 plus récentes affichées (tout est dans Historique)':''}</p>`+(R.length?table(head,lignes):'<p class="vide">Aucune opération enregistrée pour le moment.</p>')};
 // Historique avec annulation tracée (aucune suppression)
 const histo=(t,parent,champ)=>async el=>{const m=await all(t,`*,${parent}(${champ})`,true);
  el.innerHTML=table(['Date','Opération','Libellé','Montant','Motif','Saisi par','État'],m.sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id).map(x=>[x.date,x.type=='entree'?'Entrée':'Sortie',esc(x[parent][champ]),fm(x.montant)+' '+(x.devise||'(à classer)'),esc(x.motif),esc(x.saisi_par),x.annule?`Annulée par ${esc(x.annule_par)} : ${esc(x.annule_motif)}`:ro?'':`<button data-a="${x.id}">Annuler</button>`]));
@@ -192,6 +208,7 @@ const reunions=passee=>async el=>{const R=await all('reunions'),n=()=>today()+ne
 // Programmes de culte et prédications
 const JN=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'],JOURS=JN.map(j=>[j,j]);
 document.addEventListener('change',e=>{if(e.target.name!='date')return;const j=e.target.form?.querySelector('[name=jour]');if(j&&e.target.value)j.value=JN[new Date(e.target.value+'T12:00').getDay()]});
+const mtn=(v,d,note)=>`<div class="mt${v==0?' z':''}${v<0?' neg':''}"><b>${fm(v)}</b><span>${d}</span></div>${note?`<small>${note}</small>`:''}`;
 const hp=x=>x.heure.slice(0,5)+(x.heure_fin?' - '+x.heure_fin.slice(0,5):'');
 const ordJ=(a,b)=>((JN.indexOf(a.jour)+6)%7-(JN.indexOf(b.jour)+6)%7)||a.heure.localeCompare(b.heure);
 const dFiltre='<label>Du<input type="date"></label><label>Au<input type="date"></label>',dans=(f,d)=>(!f[0].value||d>=f[0].value)&&(!f[1].value||d<=f[1].value);
@@ -255,7 +272,8 @@ let P={
  'Rendez-vous':async el=>{const S=await serv(),n=Object.fromEntries(await serv(true));await crud(el,'rendezvous',[['serviteur_id','Serviteur','select',S],['demandeur','Demandeur'],...evts.slice(2),...evts.slice(0,2)],['Date','Heure','Serviteur','Demandeur','Motif'],r=>[r.date,r.heure.slice(0,5),n[r.serviteur_id],r.demandeur,r.motif])},
  'Offrandes':{
   'Créer':el=>crud(el,'offrandes',[['nom','Nom']],['Nom'],o=>[o.nom]),'Entrées':mvt('entree'),'Sorties':mvt('sortie'),
-  'Caisse':async el=>{const C=await all('offrandes'),m=await all('mvt_offrandes'),s=a=>DV.map(([d])=>fm(net(dv(a,d)))+' '+d);el.innerHTML=table(['Compte','Solde FC','Solde USD'],[...C.map(c=>[esc(c.nom),...s(m.filter(x=>x.offrande_id==c.id))]),['<b>Total général</b>',...s(m).map(v=>'<b>'+v+'</b>')]])},
+  'Caisse':async el=>{const C=await all('offrandes'),m=await all('mvt_offrandes'),ms=a=>DV.map(([d])=>mtn(net(dv(a,d)),d)).join(''),nc=m.filter(x=>!x.devise).length;
+   el.innerHTML=`<div class="sd"><article class="cd tot"><h4>💰 Total général</h4>${ms(m)}<small>${C.length} compte(s)${nc?' · ⚠ '+nc+' écriture(s) à classer, non comptées':''}</small></article>${C.map(c=>`<article class="cd"><h4>${esc(c.nom)}</h4>${ms(m.filter(x=>x.offrande_id==c.id))}</article>`).join('')}</div>`},
   'Inventaire':async el=>{const C=await all('offrandes'),m=(await all('mvt_offrandes')).filter(x=>!x.change_id);el.innerHTML=`<form><label>Du<input type="date" value="${today().slice(0,8)}01"></label><label>Au<input type="date" value="${today()}"></label></form><div></div>`;
    const[a,b]=el.querySelectorAll('input'),run=()=>el.lastChild.innerHTML=table(['Compte','Devise','Entrées','Sorties'],C.flatMap(c=>DV.map(([d])=>{const x=dv(m,d).filter(v=>v.offrande_id==c.id&&v.date>=a.value&&v.date<=b.value);return[esc(c.nom),d,fm(sum(x.filter(v=>v.type=='entree'))),fm(sum(x.filter(v=>v.type=='sortie')))]})));a.onchange=b.onchange=run;run()},
   'Rapport':async el=>{const C=await all('offrandes'),m=(await all('mvt_offrandes')).filter(x=>x.type=='entree'&&!x.change_id);
@@ -287,8 +305,11 @@ let P={
     const L=M.map(mb=>({mb,v:x.filter(v=>v.membre_id==mb.id)})).filter(l=>l.v.length);
     R.innerHTML=`${entete(p)}<h3>RAPPORT DE COTISATION POUR ${esc(c.libelle).toUpperCase()}</h3><table><tr><th>N°</th><th>Matricule</th><th>Noms complets</th><th>FC</th><th>USD</th></tr>${L.map((l,i)=>`<tr><td>${String(i+1).padStart(2,'0')}</td><td>${l.mb.matricule}</td><td>${esc(nom(l.mb))}</td>${DV.map(([d])=>`<td>${fm(sum(dv(l.v,d)))}</td>`).join('')}</tr>`).join('')}<tr><th colspan="3">TOTAL</th>${DV.map(([d])=>`<th>${fm(sum(dv(x,d)))} ${d}</th>`).join('')}</tr></table>`}},
   'Soldes':async el=>{const C=await all('cotisations'),m=await all('mvt_cotisations');
-   el.innerHTML='<p><input placeholder="Filtrer par libellé"></p><div></div>';
-   const i=el.querySelector('input'),run=()=>el.lastChild.innerHTML=table(['Libellé','Statut','Devise','Encaissé','Décaissé','Solde'],C.filter(c=>c.libelle.toLowerCase().includes(i.value.toLowerCase())).flatMap(c=>DV.map(([d])=>{const x=dv(m,d).filter(v=>v.cotisation_id==c.id);return[esc(c.libelle),c.en_cours?'En cours':'Terminée',d,fm(sum(x.filter(v=>v.type=='entree'))),fm(sum(x.filter(v=>v.type=='sortie'))),fm(net(x))]})));i.oninput=run;run()},
+   el.innerHTML='<p><input placeholder="Rechercher une cotisation…"></p><div></div>';
+   const i=el.querySelector('input'),ligne=(x,d)=>{const e=sum(x.filter(v=>v.type=='entree')),o=sum(x.filter(v=>v.type=='sortie'));return mtn(e-o,d,e||o?`Encaissé ${fm(e)} · Décaissé ${fm(o)}`:'')},
+   run=()=>{const L=C.filter(c=>norm(c.libelle).includes(norm(i.value))),mm=m.filter(v=>L.some(c=>c.id==v.cotisation_id));
+    el.lastChild.innerHTML=L.length?`<div class="sd"><article class="cd tot"><h4>💳 Total des soldes</h4>${DV.map(([d])=>mtn(net(dv(mm,d)),d)).join('')}<small>${L.length} cotisation(s)</small></article>${L.map(c=>{const x=m.filter(v=>v.cotisation_id==c.id);return`<article class="cd"><h4>${esc(c.libelle)}<span class="bg ${c.en_cours?'':'f'}">${c.en_cours?'En cours':'Terminée'}</span></h4>${DV.map(([d])=>ligne(dv(x,d),d)).join('')}</article>`}).join('')}</div>`:'<p class="vide">Aucune cotisation trouvée.</p>'};
+   i.oninput=run;run()},
   'Historique':histo('mvt_cotisations','cotisations','libelle'),
   'À classer':classer('mvt_cotisations','cotisations','libelle')},
  'Présence':async el=>{const M=await all('membres'),A=await all('presences');el.innerHTML=`<form><label>Date du culte<input type="date" value="${today()}"></label></form><div></div>`;
