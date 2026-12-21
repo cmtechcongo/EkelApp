@@ -209,6 +209,10 @@ const reunions=passee=>async el=>{const R=await all('reunions'),n=()=>today()+ne
 const JN=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'],JOURS=JN.map(j=>[j,j]);
 document.addEventListener('change',e=>{if(e.target.name!='date')return;const j=e.target.form?.querySelector('[name=jour]');if(j&&e.target.value)j.value=JN[new Date(e.target.value+'T12:00').getDay()]});
 const mtn=(v,d,note)=>`<div class="mt${v==0?' z':''}${v<0?' neg':''}"><b>${fm(v)}</b><span>${d}</span></div>${note?`<small>${note}</small>`:''}`;
+// Annulation tracée d'une écriture (les écritures ne se modifient ni ne se suppriment : on annule puis on ressaisit)
+const annulerMvt=async(t,x)=>{const motif=prompt('Motif de l’annulation :')?.trim();if(!motif)return false;
+ const{data,error}=await db.from(t).update({annule:true,annule_motif:motif}).eq(x.change_id?'change_id':'id',x.change_id||x.id).select('id');
+ if(error||!data.length){alert(error?.message||'Annulation non autorisée');return false}return true};
 const hp=x=>x.heure.slice(0,5)+(x.heure_fin?' - '+x.heure_fin.slice(0,5):'');
 const ordJ=(a,b)=>((JN.indexOf(a.jour)+6)%7-(JN.indexOf(b.jour)+6)%7)||a.heure.localeCompare(b.heure);
 const dFiltre='<label>Du<input type="date"></label><label>Au<input type="date"></label>',dans=(f,d)=>(!f[0].value||d>=f[0].value)&&(!f[1].value||d<=f[1].value);
@@ -331,15 +335,28 @@ async function doc(el,filtres,rendu){const{data:p,error}=await db.from('paroisse
  const F=el.firstChild,R=el.lastChild,run=()=>R.innerHTML=entete(p)+rendu(F.elements);F.onchange=run;F.onsubmit=e=>e.preventDefault();F.querySelector('button').onclick=()=>print();run()}
 const opts=a=>a.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join('');
 const deps=async()=>(await all('departements')).map(d=>[d.id,d.nom]);
-const fin=type=>async el=>{const D=await deps();form(el,[['date','Date','date'],['departement_id','Département','select',D],['montant','Montant','number'],fdv,...(type=='sortie'?[['motif','Motif']]:[])],d=>db.from('mvt_departements').insert({...d,type,paroisse_id:par}))};
+const fin=type=>async el=>{const D=await deps();
+ form(el,[['date','Date','date'],['departement_id','Département','select',D],['montant','Montant','number'],fdv,...(type=='sortie'?[['motif','Motif']]:[])],d=>db.from('mvt_departements').insert({...d,type,paroisse_id:par}));
+ el.insertAdjacentHTML('beforeend','<div class="ops"><p class="vide">Chargement des opérations…</p></div>');const O=el.querySelector('.ops');
+ const R=(await all('mvt_departements','*,departements(nom)')).filter(x=>x.type==type&&!x.change_id).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+ const tot=DV.map(([d])=>{const t=sum(dv(R,d));return t?fm(t)+' '+d:''}).filter(Boolean).join(' · ')||'—';
+ O.innerHTML=`<h3>${type=='entree'?'Entrées':'Sorties'} enregistrées</h3><p>${R.length} opération(s) · Total : ${tot}${R.length>200?' · 200 plus récentes affichées (tout est dans Historique)':''}</p>`+(R.length?table(['Date','Département','Montant',...(type=='sortie'?['Motif']:[]),'Saisi par',''],R.slice(0,200).map(x=>[fdate(x.date),esc(x.departements.nom),fm(x.montant)+' '+(x.devise||'(à classer)'),...(type=='sortie'?[esc(x.motif)]:[]),esc(x.saisi_par||'—'),ro?'':`<button data-a="${x.id}">Annuler</button>`])):'<p class="vide">Aucune opération enregistrée pour le moment.</p>');
+ O.onclick=async e=>{const id=e.target.dataset.a;if(id&&await annulerMvt('mvt_departements',R.find(x=>x.id==id)))show()}};
 const X={
  'Département':{
   'Créer':el=>crud(el,'departements',[['nom','Nom']],['Nom'],d=>[d.nom]),
-  'Membres':async el=>{const M=await all('membres'),S=await all('serviteurs'),D=await deps();el.innerHTML='<div></div><div></div>';const[F,L]=el.children;
-   form(F,[['departement_id','Département','select',D],['matricule','Matricule'],['grade','Grade']],d=>{const r=idOf(M,d);r.grade=r.grade||S.find(s=>s.membre_id==r.membre_id)?.grade;return db.from('membres_departement').insert({...r,paroisse_id:par})});lookup(F,M);F.querySelector('[name=grade]')?.removeAttribute('required');
-   await crud(L,'membres_departement',null,['Département','Matricule','Nom','Sexe','Grade'],x=>[x.departements.nom,x.membres.matricule,nom(x.membres),x.membres.sexe,x.grade],{sel:'*,membres(*),departements(nom)'})},
+  'Membres':async el=>{const M=await all('membres'),S=await all('serviteurs'),D=await deps(),Y=(await all('membres_departement','*,membres(*),departements(nom)')).sort((a,b)=>a.departements.nom.localeCompare(b.departements.nom)||a.membres.nom.localeCompare(b.membres.nom));
+   el.innerHTML='<div></div><div></div>';const[F,L]=el.children;
+   const edit=(v={})=>{form(F,[['departement_id','Département','select',D],['matricule','Matricule'],['grade','Grade']],d=>{
+     if(v.id)return db.from('membres_departement').update({departement_id:d.departement_id,grade:d.grade||null}).eq('id',v.id);
+     const r=idOf(M,d);r.grade=r.grade||S.find(s=>s.membre_id==r.membre_id)?.grade;return db.from('membres_departement').insert({...r,paroisse_id:par})},{...v,matricule:v.membres?.matricule});
+    lookup(F,M);F.querySelector('[name=grade]')?.removeAttribute('required');if(v.id)F.querySelector('[name=matricule]').readOnly=true};edit();
+   L.innerHTML=`<p>${Y.length} membre(s) dans les départements</p>`+table(['Département','Matricule','Nom','Sexe','Grade',''],Y.map(x=>[esc(x.departements.nom),x.membres.matricule,esc(nom(x.membres)),x.membres.sexe||'',esc(x.grade),ro?'':`<button data-e="${x.id}">Modifier</button> <button data-d="${x.id}">Retirer</button>`]));
+   L.onclick=async e=>{const{e:i,d}=e.target.dataset;if(i){edit(Y.find(x=>x.id==i));scrollTo(0,0)}if(d&&confirm('Retirer ce membre du département ?')){const{error}=await db.from('membres_departement').delete().eq('id',d);error?alert(error.message):show()}}},
   'Entrées':fin('entree'),'Sorties':fin('sortie'),
-  'Soldes':async el=>{const D=await deps(),m=await all('mvt_departements');el.innerHTML=table(['Département','Solde FC','Solde USD'],D.map(([i,n])=>[esc(n),...DV.map(([d])=>fm(net(dv(m,d).filter(x=>x.departement_id==i)))+' '+d)]))},
+  'Soldes':async el=>{const D=await deps(),m=await all('mvt_departements'),nc=m.filter(x=>!x.devise).length,
+   ligne=(x,d)=>{const e=sum(x.filter(v=>v.type=='entree')),o=sum(x.filter(v=>v.type=='sortie'));return mtn(e-o,d,e||o?`Entrées ${fm(e)} · Sorties ${fm(o)}`:'')};
+   el.innerHTML=`<div class="sd"><article class="cd tot"><h4>🏛️ Total des départements</h4>${DV.map(([d])=>mtn(net(dv(m,d)),d)).join('')}<small>${D.length} département(s)${nc?' · ⚠ '+nc+' écriture(s) à classer, non comptées':''}</small></article>${D.map(([i,n])=>{const x=m.filter(v=>v.departement_id==i);return`<article class="cd"><h4>${esc(n)}</h4>${DV.map(([d])=>ligne(dv(x,d),d)).join('')}</article>`}).join('')}</div>`},
   'Rapport':async el=>{const D=await deps(),m=await all('mvt_departements');
    await doc(el,`<label>Département<select name="d">${opts(D)}</select></label><label>Devise<select name="v"><option>FC</option><option>USD</option></select></label><label>Type<select name="t"><option value="m">Mensuel</option><option value="a">Annuel</option></select></label><label>Mois<input name="m" type="month" value="${today().slice(0,7)}"></label><label hidden>Année<input name="a" type="number" value="${today().slice(0,4)}"></label>`,f=>{
     const an=f.t.value=='a';f.m.parentNode.hidden=an;f.a.parentNode.hidden=!an;const per=an?f.a.value:f.m.value;
