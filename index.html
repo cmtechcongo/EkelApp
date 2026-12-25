@@ -131,19 +131,26 @@ const culte=async el=>{const S=await serv(),n=Object.fromEntries(await serv(true
 const evts=[['date','Date','date'],['heure','Heure','time'],['motif','Motif']];
 const liste=passe=>el=>{const lim=today()+new Date().toTimeString().slice(0,5),f=x=>(x.date+x.heure.slice(0,5)<lim)==passe;
  return crud(el,'evenements',null,['Date','Heure','Motif'],x=>[x.date,x.heure.slice(0,5),x.motif],{filter:f,sort:(a,b)=>(passe?-1:1)*(a.date+a.heure).localeCompare(b.date+b.heure)})};
-const mvt=(type,cot)=>async el=>{const C=await all(cot?'cotisations':'offrandes'),M=cot?await all('membres'):[];
- const L=C.filter(c=>!cot||type=='sortie'||c.en_cours).map(c=>[c.id,cot?c.libelle:c.nom]),key=cot?'cotisation_id':'offrande_id',tab=cot?'mvt_cotisations':'mvt_offrandes';
- form(el,[['date','Date','date'],[key,cot?'Libellé':'Compte','select',L],...(cot&&type=='entree'?[['matricule','Matricule membre']]:[]),['montant','Montant','number'],fdv,...(type=='sortie'?[['motif','Motif']]:[])],
- d=>db.from(tab).insert({...(cot&&type=='entree'?idOf(M,d):d),type,paroisse_id:par}));
- if(cot&&type=='entree')lookup(el,M);
- // Opérations déjà enregistrées (les plus récentes d'abord)
- el.insertAdjacentHTML('beforeend','<div class="ops"><p class="vide">Chargement des opérations…</p></div>');const O=el.querySelector('.ops');
- const MT=cot&&type=='entree'?Object.fromEntries((await all('membres','*',true)).map(m=>[m.id,m])):{};
- const R=(await all(tab,`*,${cot?'cotisations(libelle)':'offrandes(nom)'}`)).filter(x=>x.type==type&&!x.change_id).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
- const tot=DV.map(([d])=>{const t=sum(dv(R,d));return t?fm(t)+' '+d:''}).filter(Boolean).join(' · ')||'—',nom1=x=>esc(cot?x.cotisations.libelle:x.offrandes.nom),mt=x=>fm(x.montant)+' '+(x.devise||'(à classer)');
- const head=['Date',cot?'Libellé':'Compte',...(cot&&type=='entree'?['Membre']:[]),'Montant',...(type=='sortie'?['Motif']:[]),'Saisi par'];
- const lignes=R.slice(0,100).map(x=>[fdate(x.date),nom1(x),...(cot&&type=='entree'?[x.membre_id&&MT[x.membre_id]?esc(MT[x.membre_id].matricule+' · '+nom(MT[x.membre_id])):'—']:[]),mt(x),...(type=='sortie'?[esc(x.motif)]:[]),esc(x.saisi_par||'—')]);
- O.innerHTML=`<h3>${type=='entree'?'Entrées':'Sorties'} enregistrées</h3><p>${R.length} opération(s) · Total : ${tot}${R.length>100?' · 100 plus récentes affichées (tout est dans Historique)':''}</p>`+(R.length?table(head,lignes):'<p class="vide">Aucune opération enregistrée pour le moment.</p>')};
+// Saisie d'écritures + liste des opérations avec Corriger / Annuler (offrandes, cotisations, départements)
+const operations=async(el,o)=>{
+ el.innerHTML='<div class="fm"></div><div class="ops"><p class="vide">Chargement des opérations…</p></div>';const FM=el.firstChild,O=el.lastChild;let corr=null;
+ const ouvrir=(v={})=>{form(FM,o.fields,d=>{const row={...o.prep(d),type:o.type,paroisse_id:par};return corr?db.rpc('corriger_mvt',{t:o.tab,mid:corr.id,nv:row}):db.from(o.tab).insert(row)},v);
+  if(o.M)lookup(FM,o.M);
+  if(corr)FM.insertAdjacentHTML('afterbegin',`<div class="lg-m ok">Correction de l’écriture du ${fdate(corr.date)} (${fm(corr.montant)} ${corr.devise}) : elle sera annulée et remplacée par la nouvelle. <button type="button" data-x="1">Abandonner la correction</button></div>`)};
+ FM.onclick=e=>{if(e.target.dataset.x){corr=null;ouvrir()}};ouvrir();
+ const R=(await all(o.tab,'*,'+o.emb)).filter(x=>x.type==o.type&&!x.change_id).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+ const tot=DV.map(([d])=>{const t=sum(dv(R,d));return t?fm(t)+' '+d:''}).filter(Boolean).join(' · ')||'—',sortie=o.type=='sortie';
+ O.innerHTML=`<h3>${sortie?'Sorties':'Entrées'} enregistrées</h3><p>${R.length} opération(s) · Total : ${tot}${R.length>100?' · 100 plus récentes affichées (tout est dans Historique)':''}</p>`+(R.length?table(['Date',o.lab,...(o.who?['Membre']:[]),'Montant',...(sortie?['Motif']:[]),'Saisi par',''],R.slice(0,100).map(x=>[fdate(x.date),esc(o.nm(x)),...(o.who?[o.who(x)]:[]),fm(x.montant)+' '+(x.devise||'(à classer)'),...(sortie?[esc(x.motif)]:[]),esc(x.saisi_par||'—'),ro?'':`${x.devise?`<button data-c="${x.id}">Corriger</button> `:''}<button data-a="${x.id}">Annuler</button>`])):'<p class="vide">Aucune opération enregistrée pour le moment.</p>');
+ O.onclick=async e=>{const{a,c}=e.target.dataset;
+  if(a&&await annulerMvt(o.tab,R.find(x=>x.id==a)))show();
+  if(c){corr=R.find(x=>x.id==c);ouvrir(o.vals(corr));scrollTo(0,0)}}};
+const mvt=(type,cot)=>async el=>{const C=await all(cot?'cotisations':'offrandes'),M=cot?await all('membres'):[],ent=cot&&type=='entree';
+ const L=C.filter(c=>!cot||type=='sortie'||c.en_cours).map(c=>[c.id,cot?c.libelle:c.nom]),key=cot?'cotisation_id':'offrande_id';
+ const MT=ent?Object.fromEntries((await all('membres','*',true)).map(m=>[m.id,m])):{};
+ await operations(el,{tab:cot?'mvt_cotisations':'mvt_offrandes',key,type,emb:cot?'cotisations(libelle)':'offrandes(nom)',lab:cot?'Libellé':'Compte',nm:x=>cot?x.cotisations.libelle:x.offrandes.nom,
+  fields:[['date','Date','date'],[key,cot?'Libellé':'Compte','select',L],...(ent?[['matricule','Matricule membre']]:[]),['montant','Montant','number'],fdv,...(type=='sortie'?[['motif','Motif']]:[])],
+  prep:d=>ent?idOf(M,d):d,M:ent?M:null,who:ent?x=>x.membre_id&&MT[x.membre_id]?esc(MT[x.membre_id].matricule+' · '+nom(MT[x.membre_id])):'—':null,
+  vals:x=>({date:x.date,[key]:x[key],matricule:MT[x.membre_id]?.matricule,montant:x.montant,devise:x.devise,motif:x.motif})})};
 // Historique avec annulation tracée (aucune suppression)
 const histo=(t,parent,champ)=>async el=>{const m=await all(t,`*,${parent}(${champ})`,true);
  el.innerHTML=table(['Date','Opération','Libellé','Montant','Motif','Saisi par','État'],m.sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id).map(x=>[x.date,x.type=='entree'?'Entrée':'Sortie',esc(x[parent][champ]),fm(x.montant)+' '+(x.devise||'(à classer)'),esc(x.motif),esc(x.saisi_par),x.annule?`Annulée par ${esc(x.annule_par)} : ${esc(x.annule_motif)}`:ro?'':`<button data-a="${x.id}">Annuler</button>`]));
@@ -339,12 +346,9 @@ async function doc(el,filtres,rendu){const{data:p,error}=await db.from('paroisse
 const opts=a=>a.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join('');
 const deps=async tout=>(await all('departements','*',tout)).map(d=>[d.id,d.nom+(d.archive?' (archivé)':'')]);
 const fin=type=>async el=>{const D=await deps();
- form(el,[['date','Date','date'],['departement_id','Département','select',D],['montant','Montant','number'],fdv,...(type=='sortie'?[['motif','Motif']]:[])],d=>db.from('mvt_departements').insert({...d,type,paroisse_id:par}));
- el.insertAdjacentHTML('beforeend','<div class="ops"><p class="vide">Chargement des opérations…</p></div>');const O=el.querySelector('.ops');
- const R=(await all('mvt_departements','*,departements(nom)')).filter(x=>x.type==type&&!x.change_id).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
- const tot=DV.map(([d])=>{const t=sum(dv(R,d));return t?fm(t)+' '+d:''}).filter(Boolean).join(' · ')||'—';
- O.innerHTML=`<h3>${type=='entree'?'Entrées':'Sorties'} enregistrées</h3><p>${R.length} opération(s) · Total : ${tot}${R.length>200?' · 200 plus récentes affichées (tout est dans Historique)':''}</p>`+(R.length?table(['Date','Département','Montant',...(type=='sortie'?['Motif']:[]),'Saisi par',''],R.slice(0,200).map(x=>[fdate(x.date),esc(x.departements.nom),fm(x.montant)+' '+(x.devise||'(à classer)'),...(type=='sortie'?[esc(x.motif)]:[]),esc(x.saisi_par||'—'),ro?'':`<button data-a="${x.id}">Annuler</button>`])):'<p class="vide">Aucune opération enregistrée pour le moment.</p>');
- O.onclick=async e=>{const id=e.target.dataset.a;if(id&&await annulerMvt('mvt_departements',R.find(x=>x.id==id)))show()}};
+ await operations(el,{tab:'mvt_departements',key:'departement_id',type,emb:'departements(nom)',lab:'Département',nm:x=>x.departements.nom,
+  fields:[['date','Date','date'],['departement_id','Département','select',D],['montant','Montant','number'],fdv,...(type=='sortie'?[['motif','Motif']]:[])],
+  prep:d=>d,vals:x=>({date:x.date,departement_id:x.departement_id,montant:x.montant,devise:x.devise,motif:x.motif})})};
 const X={
  'Département':{
   'Créer':el=>crud(el,'departements',[['nom','Nom']],['Nom'],d=>[d.nom]),
