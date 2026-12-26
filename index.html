@@ -381,7 +381,7 @@ const fin=type=>async el=>{const D=await deps();
 const X={
  'Département':{
   'Créer':el=>crud(el,'departements',[['nom','Nom']],['Nom'],d=>[d.nom]),
-  'Départements types':async el=>{const E=await all('departements','*',true),T=['Mamans','Choristes','Jeunes','Diaconesses','Pasteur','Évangélistes','Anciens'],ex=new Set(E.map(d=>norm(d.nom))),M=T.filter(t=>!ex.has(norm(t)));
+  'Départements types':async el=>{const E=await all('departements','*',true),T=['Mamans','Choristes','Jeunes','Diaconesses','Intercession','Pasteur','Évangélistes','Anciens'],ex=new Set(E.map(d=>norm(d.nom))),M=T.filter(t=>!ex.has(norm(t)));
    el.innerHTML=`<p>Départements types de la paroisse : ${T.map(t=>esc(t)+' '+(ex.has(norm(t))?'✔':'—')).join(' · ')}</p>`+(M.length?`<button class="p">Créer les ${M.length} manquant(s)</button>`:'<p>Tous les départements types existent déjà.</p>');
    el.querySelector('button')?.addEventListener('click',async()=>{const{error}=await db.from('departements').insert(M.map(nom=>({paroisse_id:par,nom})));error?alert(error.message):show()})},
   'Membres':async el=>{const M=await all('membres'),S=await all('serviteurs'),D=await deps(),Y=(await all('membres_departement','*,membres(*),departements(nom)')).sort((a,b)=>a.departements.nom.localeCompare(b.departements.nom)||a.membres.nom.localeCompare(b.membres.nom));
