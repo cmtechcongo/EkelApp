@@ -263,10 +263,7 @@ const accueilDept=async el=>{if(!dep){el.innerHTML='<p>Aucun département n’es
  <section class="kp">${kpi('💰','Solde en FC',fm(d.soldes.FC||0)+' FC')}${kpi('💵','Solde en USD',fm(d.soldes.USD||0)+' USD')}${kpi('⬆️','Entrées du mois',mm('e'))}${kpi('⬇️','Sorties du mois',mm('o'))}${pres?kpi('👥','Membres',d.membres,'dans le département'):''}${d.a_classer?kpi('⚠️','À classer',d.a_classer,'écriture(s) sans devise'):''}</section>
  <section class="gd">${DV.map(([c])=>graf(c)).join('')}<div class="pn"><h3>Dernières opérations</h3>${ops?.length?`<ul class="ls">${ops.map(x=>`<li><b>${fdate(x.date)}</b><span>${x.type=='entree'?'⬆️ Entrée':'⬇️ Sortie'} · ${fm(x.montant)} ${x.devise||'(à classer)'}${x.motif?' · '+esc(x.motif):''}</span></li>`).join('')}</ul>`:'<p class="vide">Aucune opération enregistrée.</p>'}</div></section>`;
  el.querySelectorAll('[data-go2]').forEach(b=>b.onclick=()=>{page='Mon département';sub=b.dataset.go2;show()})};
-const entete=p=>{const E=p.eglises,logo=E.logo?.startsWith('data:image/')?`<img src="${esc(E.logo)}" alt="Logo">`:'<span></span>';
- return `<header>${logo}<div><h2>${esc(E.nom)}</h2><h3 style="margin:4px">${esc(p.nom)}</h3><p>${esc(p.sigle)}</p><p>${esc(p.adresse)}</p></div>${logo}</header>`};
-let P={
- 'Accueil':async el=>{
+const accueilParoisse=async el=>{
   const[{data:p},{data:d,error}]=await Promise.all([db.from('paroisses').select('nom,sigle,eglises(nom,logo)').eq('id',par).single(),db.rpc('tableau_bord',{p:par})]);
   if(error){el.innerHTML='<p>Tableau de bord indisponible : '+esc(error.message)+'. Exécutez mise_a_jour_5.sql dans Supabase.</p>';return}
   const[ev,cq,rv,S]=await Promise.all([db.from('evenements').select('date,heure,motif').eq('paroisse_id',par).gte('date',today()).order('date').limit(5),db.from('communiques').select('date,titre').eq('paroisse_id',par).order('date',{ascending:false}).limit(4),db.from('rendezvous').select('date,heure,serviteur_id,demandeur,motif').eq('paroisse_id',par).gte('date',today()).order('date').order('heure').limit(5),serv(true)]);
@@ -281,7 +278,31 @@ let P={
   <div class="pn"><h3>Prochains événements</h3>${li(ev,x=>`<li><b>${fdate(x.date)}</b><span>${esc(x.motif)} · ${x.heure.slice(0,5)}</span></li>`)}</div>
   <div class="pn"><h3>Rendez-vous à venir</h3>${li(rv,x=>`<li><b>${fdate(x.date)}</b><span>${x.heure.slice(0,5)} · ${esc(x.demandeur)} avec ${esc(n[x.serviteur_id]||'un serviteur')}</span></li>`)}</div>
   <div class="pn"><h3>Derniers communiqués</h3>${li(cq,x=>`<li><b>${fdate(x.date)}</b><span>${esc(x.titre)}</span></li>`)}</div></section>`;
-  el.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{page=b.dataset.go;sub=null;show()})},
+  el.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{page=b.dataset.go;sub=null;show()})};
+let vueAc='e';
+// Accueil de l'apôtre et du super admin : vue d'ensemble de l'église (paroisses combinées) ou une paroisse
+const ensemble=async C=>{if(!eg){C.innerHTML='<p>Aucune église sélectionnée.</p>';return}
+ const[{data:E},{data:d,error}]=await Promise.all([db.from('eglises').select('nom,logo').eq('id',eg).single(),db.rpc('tableau_eglise',{e:eg})]);
+ if(error){C.innerHTML='<p>Statistiques indisponibles : '+esc(error.message)+'. Exécutez mise_a_jour_15.sql dans Supabase.</p>';return}
+ const logo=E.logo?.startsWith('data:image/')?`<img src="${esc(E.logo)}" alt="Logo">`:'',jour=new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+ const mois=[...Array(6)].map((_,i)=>{const x=new Date();x.setDate(1);x.setMonth(x.getMonth()-5+i);const k=x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0');return{l:x.toLocaleDateString('fr-FR',{month:'short'}),n:+(d.presence_mois.find(y=>y.m==k)?.n||0)}}),mx=Math.max(1,...mois.map(x=>x.n));
+ const sa=d.membres-d.adultes-d.jeunes-d.enfants,sd=o=>{const q=Object.entries(o);return q.length?q.map(([c,v])=>fm(v)+' '+c).join('<br>'):'0,00'};
+ C.innerHTML=`<section class="hero">${logo}<div><h2>${esc(E.nom)}</h2><p>Vue d’ensemble · ${d.paroisses} paroisse(s)</p><p>${jour[0].toUpperCase()+jour.slice(1)}</p></div></section>
+ <section class="kp">${kpi('⛪','Paroisses',d.paroisses)}${kpi('👥','Membres',d.membres,`${d.hommes} hommes · ${d.femmes} femmes`)}${kpi('🙏','Serviteurs en service',d.en_service,`sur ${d.serviteurs} serviteur(s)`)}${kpi('🎉','Événements à venir',d.evenements)}${kpi('💳','Cotisations en cours',d.cotisations)}${kpi('💰','Caisse des offrandes (total)',sd(d.soldes),'toutes paroisses combinées')}</section>
+ <section class="gd"><div class="pn"><h3>Répartition par âge</h3>${barre('Adultes',d.adultes,d.membres,'#46307a')}${barre('Jeunes',d.jeunes,d.membres,'#b8892b')}${barre('Enfants',d.enfants,d.membres,'#2f9e8f')}${sa>0?barre('Non renseigné',sa,d.membres,'#9a98ad'):''}</div>
+ <div class="pn"><h3>Présences cumulées des 6 derniers mois</h3><div class="cols">${mois.map(x=>`<div><b>${x.n}</b><i style="height:${Math.round(x.n*100/mx*.8)}%"></i><small>${x.l}</small></div>`).join('')}</div></div></section>
+ <h3 style="margin:20px 0 10px">Détail par paroisse</h3>
+ <div class="sd">${d.detail.length?d.detail.map(x=>`<article class="cd"><h4>${esc(x.nom)}${x.sigle?`<span class="bg f">${esc(x.sigle)}</span>`:''}</h4><div class="mt"><b>${x.membres}</b><span>membres</span></div><small>${x.hommes} hommes · ${x.femmes} femmes</small><small>🙏 ${x.serviteurs} serviteur(s) en service</small><small>✅ ${x.dernier_culte?'Dernier culte '+fdate(x.dernier_culte)+' : '+x.presents+' présents':'Aucune présence saisie'}</small><small>💰 ${sd(x.soldes).replace(/<br>/g,' · ')}</small><button data-par="${x.id}">Voir cette paroisse</button></article>`).join(''):'<p class="vide">Aucune paroisse dans cette église.</p>'}</div>`;
+ C.querySelectorAll('[data-par]').forEach(b=>b.onclick=()=>{par=+b.dataset.par;vueAc='p';show()})};
+const accueilChef=async el=>{
+ el.innerHTML='<div class="tabs np"><button data-v="e">Vue d’ensemble de l’église</button><button data-v="p">Paroisse sélectionnée</button></div><div></div>';const C=el.lastChild;
+ const go=async v=>{vueAc=v;el.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v==v));C.innerHTML='<p class="vide">Chargement…</p>';
+  try{if(v=='e')await ensemble(C);else if(!par)C.innerHTML='<p>Aucune paroisse sélectionnée : choisissez-en une sous la barre de menu.</p>';else await accueilParoisse(C)}catch(x){C.innerHTML='<p>'+esc(x.message)+'</p>'}};
+ el.firstChild.onclick=e=>{if(e.target.dataset.v)go(e.target.dataset.v)};go(vueAc)};
+const entete=p=>{const E=p.eglises,logo=E.logo?.startsWith('data:image/')?`<img src="${esc(E.logo)}" alt="Logo">`:'<span></span>';
+ return `<header>${logo}<div><h2>${esc(E.nom)}</h2><h3 style="margin:4px">${esc(p.nom)}</h3><p>${esc(p.sigle)}</p><p>${esc(p.adresse)}</p></div>${logo}</header>`};
+let P={
+ 'Accueil':async el=>role=='apotre'||role=='super_admin'?accueilChef(el):accueilParoisse(el),
  'Église':{
   'Églises':el=>crud(el,'eglises',[['nom','Nom'],['sigle','Sigle / abréviation'],['adresse','Adresse'],['gmail','Gmail','email'],['telephone','Téléphone','tel'],['nom_apotre','Nom de l’apôtre']],['Nom','Sigle','Adresse','Gmail','Téléphone','Apôtre'],x=>[x.nom,x.sigle,x.adresse,x.gmail,x.telephone,x.nom_apotre]),
   'Paroisses':async el=>{const E=(await all('eglises')).map(e=>[e.id,e.nom]),n=Object.fromEntries(E);await crud(el,'paroisses',[['eglise_id','Église','select',E],...[['nom','Nom'],['sigle','Sigle / abréviation'],['adresse','Adresse'],['gmail','Gmail','email'],['telephone','Téléphone','tel'],['nom_pasteur','Nom du Pasteur Titulaire']]],['Église',...['Nom','Sigle','Adresse','Gmail','Téléphone','Pasteur Titulaire']],x=>[n[x.eglise_id],x.nom,x.sigle,x.adresse,x.gmail,x.telephone,x.nom_pasteur])},
